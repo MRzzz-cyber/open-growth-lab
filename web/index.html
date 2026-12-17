@@ -25,6 +25,7 @@
     <a class="brand" href="#/evaluate"><img src="brand/logo.svg" width="28" height="28" alt=""><span><b>Open Growth Lab</b><small>KOL Weight &amp; Pricing</small></span></a>
     <nav class="index" aria-label="页面">
       <a href="#/evaluate" data-tab="evaluate"><span>权重评估</span><small id="n-dims">05</small></a>
+      <a href="#/board" data-tab="board"><span>公共榜单</span><small id="n-board">00</small></a>
       <a href="#/library" data-tab="library"><span>KOL 库</span><small id="n-kols">00</small></a>
       <a href="#/history" data-tab="history"><span>历史记录</span><small id="n-history">00</small></a>
       <a href="#/ratecard" data-tab="ratecard"><span>报价参考</span><small id="n-platforms">00</small></a>
@@ -172,6 +173,29 @@
 
     <!-- ============================== rate card -->
     <!-- ============================== history -->
+    <!-- ============================== public board -->
+    <section id="tab-board" class="tab" hidden>
+      <header class="page-head">
+        <div class="eyebrow">Public board · Shared by everyone</div>
+        <h1>公共榜单 <span>— 大家评估过的 KOL</span></h1>
+        <p>任何人在本站识别过的 X 账号都会出现在这里，按权重排序。只公开算出来的分数和报价，不保存帖子原文。标“即时打开”的 12 小时内有人查过，打开不计次。</p>
+      </header>
+      <div class="card filters">
+        <input id="b-q" type="search" placeholder="搜索：账号、名称、类型、话题">
+        <select id="b-sort">
+          <option value="score">权重最高</option><option value="followers">粉丝最多</option>
+          <option value="price">报价最高</option><option value="recent">最近评估</option>
+        </select>
+      </div>
+      <div class="card table-wrap">
+        <table class="library">
+          <thead><tr><th class="num">#</th><th>权重</th><th>KOL</th><th class="num">粉丝</th><th>类型 / 话题</th><th class="num">单条报价</th><th>评估时间</th><th></th></tr></thead>
+          <tbody id="b-rows"></tbody>
+        </table>
+        <p class="note-line muted small" style="margin-top:12px">分数是基于公开数据的参考，不是对任何人的评价。如果你是本人并希望下架，请在 <a href="https://github.com/MRzzz-cyber/open-growth-lab/issues" target="_blank" rel="noopener">GitHub 提 issue ↗</a>，我们会尽快处理。</p>
+      </div>
+    </section>
+
     <section id="tab-history" class="tab" hidden>
       <header class="page-head">
         <div class="eyebrow">History · This browser only</div>

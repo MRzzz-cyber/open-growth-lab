@@ -51,7 +51,8 @@ def kol_weight(kol, platform, wcfg, pcfg, brief=None):
         niche = _clamp((niche_multiplier(topics, pcfg) - nlo) / (nhi - nlo), 0, 1)
         dims["authority"] = 100 * (0.6 * concentration + 0.4 * niche)
     else:
-        dims["authority"] = None
+        # posts were read (style present) but no crypto topic matched: that is a real 0, not missing data
+        dims["authority"] = 0.0 if kol.get("style") else None
 
     bot = _clamp(m.get("bot_suspect_ratio") or 0, 0, 1)
     sr = m.get("sponsored_ratio") or 0

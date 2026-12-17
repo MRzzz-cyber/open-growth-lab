@@ -17,6 +17,7 @@ let r = await worker.fetch(new Request("https://open-growth-lab.trade/config/web
 check(r.status === 200 && (await r.text()) === "<html>ok</html>", "proxies content");
 check(seen.at(-1).url === "https://mrzzz-cyber.github.io/open-growth-lab/config/web.json?x=1", "maps path to Pages project");
 check(!r.headers.get("x-github-request-id"), "strips upstream headers");
+check(r.headers.get("Cache-Control") === "no-cache", "code and config are revalidated, never stale");
 
 r = await worker.fetch(new Request("https://open-growth-lab.trade/docs"));
 check(r.status === 301 && r.headers.get("Location") === "https://open-growth-lab.trade/docs/", "rewrites Pages redirects to our domain");

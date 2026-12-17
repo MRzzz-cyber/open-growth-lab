@@ -12,11 +12,13 @@
     "ALLOWED_ORIGINS": "https://open-growth-lab.trade,https://mrzzz-cyber.github.io,http://127.0.0.1:8000,http://localhost:8000",
     "CACHE_TTL_SECONDS": "43200",
     "FREE_LOOKUPS_PER_IP_PER_DAY": "5",
-    "DAILY_LOOKUP_LIMIT": "50"
+    "DAILY_LOOKUP_LIMIT": "50",
+    // KOLs who asked to be left off the public board (comma-separated handles)
+    "HIDDEN_HANDLES": ""
   },
   // Free-plan counters (per visitor per day + whole site per day).
-  "durable_objects": { "bindings": [{ "name": "QUOTA", "class_name": "Quota" }] },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Quota"] }],
+  "durable_objects": { "bindings": [{ "name": "QUOTA", "class_name": "Quota" }, { "name": "STORE", "class_name": "Store" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Quota"] }, { "tag": "v2", "new_sqlite_classes": ["Store"] }],
   // Optional: bind a KV namespace as "KV" to get a global cache and the daily lookup cap.
   // "kv_namespaces": [{ "binding": "KV", "id": "<namespace id>" }],
   "ratelimits": [

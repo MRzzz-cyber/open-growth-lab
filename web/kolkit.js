@@ -405,7 +405,7 @@ export function kolWeight(kol, platform, wcfg, pcfg, brief) {
     const [nlo, nhi] = wcfg.niche_norm_range;
     const niche = clamp((nicheMultiplier(topics, pcfg) - nlo) / (nhi - nlo), 0, 1);
     dims.authority = 100 * (0.6 * concentration + 0.4 * niche);
-  } else dims.authority = null;
+  } else dims.authority = kol.style ? 0 : null; // posts read but no crypto topic = 0, not missing (mirrors weight.py)
   const bot = clamp(m.bot_suspect_ratio || 0, 0, 1);
   const sr = m.sponsored_ratio || 0;
   dims.trust = 100 * (1 - bot) * trustMultiplier(kol) * (1 - 0.5 * clamp((sr - 0.3) / 0.5, 0, 1));

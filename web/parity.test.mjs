@@ -160,5 +160,17 @@ check(M.buildKol({ ...fin, posts: "gm\nhello" }, null, ctx).archetype === "resea
   check(R.renderRecent(list).includes("data-recent"), "render recent");
 }
 
+// ---------------------------------------------------------------- public board render
+{
+  const items = [{ handle: "vitalikbuterin", display_handle: "VitalikButerin", name: "vitalik.eth", avatar: null, followers: 7884166,
+    score: 84.6, grade: "A", coverage: 0.85, archetype_label: "泛内容 / Generalist", topics: [{ id: "ai_agents", label: "AI x Crypto", share: 0.67 }],
+    post_quote: { low: 14240, mid: 24900, high: 35590 }, fetched_at: "2026-12-17T12:00:00Z", instant: true }];
+  const cards = R.renderBoardCards(items);
+  check(cards.includes('data-kol="vitalikbuterin"') && cards.includes("即时打开") && !cards.includes("undefined"), "render board cards");
+  check(R.renderBoardPreview(items).includes("#/board") && R.renderBoardPreview([]) === "", "render board preview");
+  const rows = R.renderBoardRows(items, Date.parse("2026-12-17T14:00:00Z"));
+  check(rows.includes("2 小时前") && rows.includes("$24,900") && !rows.includes("undefined"), "render board rows");
+}
+
 console.log(`${checks - failures}/${checks} checks passed`);
 process.exit(failures ? 1 : 0);

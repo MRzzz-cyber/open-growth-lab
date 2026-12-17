@@ -36,6 +36,9 @@ export default {
       }
     }
     for (const h of ["x-github-request-id", "x-fastly-request-id", "x-served-by", "x-cache", "x-cache-hits", "x-timer", "via"]) headers.delete(h);
+    // HTML, scripts, styles and config change with every deploy and are not versioned in their URLs:
+    // make browsers revalidate (cheap 304s) instead of running a stale mix of old and new files.
+    if (/(\/|\.html|\.js|\.mjs|\.css|\.json)$/.test(url.pathname)) headers.set("Cache-Control", "no-cache");
     headers.set("X-Content-Type-Options", "nosniff");
     headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
     return new Response(res.body, { status: res.status, statusText: res.statusText, headers });

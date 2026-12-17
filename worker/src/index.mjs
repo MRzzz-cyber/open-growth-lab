@@ -17,6 +17,8 @@
 // Other guards: per-IP rate limit (RATE_LIMITER, 20/min), ALLOWED_ORIGINS, and — the hard cap —
 // a monthly spending limit set in the X developer console.
 
+import { summarize } from "./summary.mjs";
+
 const HANDLE_RE = /^[A-Za-z0-9_]{1,15}$/;
 const X_API = "https://api.x.com/2";
 const POSTS_WANTED = 10;
@@ -108,6 +110,59 @@ async function lookup(handle, token, own) {
 
 const today = () => new Date().toISOString().slice(0, 10);
 
+// ------------------------------------------------------------ shared store (Durable Object)
+// p:<handle> = raw lookup payload, kept only for the cache TTL (12h) — the limit promised to X.
+// s:<handle> = derived public summary (scores, prices, counts; no post text), kept for the board.
+export class Store {
+  constructor(state) { this.storage = state.storage; }
+
+  async fetch(request) {
+    const b = await request.json();
+    const now = Date.now();
+    if (b.op === "get") {
+      const p = await this.storage.get(`p:${b.handle}`);
+      if (!p) return Response.json(null);
+      if (p.exp <= now) { await this.storage.delete(`p:${b.handle}`); return Response.json(null); }
+      return Response.json(p.payload);
+    }
+    if (b.op === "put") {
+      await this.storage.put(`p:${b.handle}`, { payload: b.payload, exp: now + b.ttl * 1000 });
+      if (b.summary) await this.storage.put(`s:${b.handle}`, b.summary);
+      return Response.json({ ok: true });
+    }
+    if (b.op === "list") {
+      // also sweep raw payloads past their TTL
+      const raw = await this.storage.list({ prefix: "p:" });
+      const expired = [...raw].filter(([, v]) => v.exp <= now).map(([k]) => k);
+      if (expired.length) await this.storage.delete(expired);
+      const live = new Set([...raw].filter(([, v]) => v.exp > now).map(([k]) => k.slice(2)));
+      const items = [...(await this.storage.list({ prefix: "s:" })).values()].map((s) => ({ ...s, instant: live.has(s.handle) }));
+      return Response.json(items);
+    }
+    if (b.op === "delete") {
+      await this.storage.delete([`p:${b.handle}`, `s:${b.handle}`]);
+      return Response.json({ ok: true });
+    }
+    if (b.op === "live") {
+      const raw = await this.storage.list({ prefix: "p:" });
+      return Response.json([...raw].filter(([, v]) => v.exp > now).map(([k, v]) => ({ handle: k.slice(2), payload: v.payload, exp: v.exp })));
+    }
+    if (b.op === "summaries") {
+      for (const [h, s] of Object.entries(b.items)) await this.storage.put(`s:${h}`, s);
+      return Response.json({ ok: true, updated: Object.keys(b.items).length });
+    }
+    return Response.json({ ok: false }, { status: 400 });
+  }
+}
+
+async function storeCall(env, body) {
+  const stub = env.STORE.get(env.STORE.idFromName("public"));
+  const res = await stub.fetch("https://store.internal/", { method: "POST", body: JSON.stringify(body) });
+  return res.json();
+}
+
+const hiddenSet = (env) => new Set(String(env.HIDDEN_HANDLES || "").toLowerCase().split(",").map((s) => s.trim().replace(/^@/, "")).filter(Boolean));
+
 // ------------------------------------------------------------ free-plan quota (Durable Object)
 // One instance holds today's counters; a Durable Object runs requests one at a time, so the
 // check-and-increment cannot race. Yesterday's counters are dropped on the first call of a day.
@@ -155,6 +210,10 @@ const edgeCache = () => (typeof caches !== "undefined" && caches.default ? cache
 const cacheUrl = (key) => `https://ogl-cache.internal/${encodeURIComponent(key)}`;
 
 async function cacheGet(env, key) {
+  if (env.STORE) {
+    const hit = await storeCall(env, { op: "get", handle: key.slice(2) });
+    if (hit) return hit;
+  }
   if (env.KV) return env.KV.get(key, "json");
   const c = edgeCache();
   if (!c) return null;
@@ -162,7 +221,15 @@ async function cacheGet(env, key) {
   return hit ? hit.json() : null;
 }
 
-async function cachePut(env, key, value, ttl) {
+async function cachePut(env, key, value, ttl, summarize) {
+  if (env.STORE) {
+    const handle = key.slice(2);
+    let summary = null;
+    if (summarize && !hiddenSet(env).has(handle)) {
+      try { summary = summarize(value); } catch (err) { console.error("summary failed", err); }
+    }
+    return storeCall(env, { op: "put", handle, payload: value, ttl: Math.max(60, ttl), summary });
+  }
   if (env.KV) return env.KV.put(key, JSON.stringify(value), { expirationTtl: Math.max(60, ttl) });
   const c = edgeCache();
   if (!c) return;
@@ -184,10 +251,33 @@ export default {
     if (url.pathname === "/health") {
       return json({ ok: true, configured: Boolean(env.X_BEARER_TOKEN), free_per_day: perIp }, 200, cors);
     }
-    if (url.pathname !== "/v1/x") return json({ ok: false, error: "not found" }, 404, cors);
-
     const allowed = String(env.ALLOWED_ORIGINS || "").split(",").map((s) => s.trim()).filter(Boolean);
     if (origin && allowed.length && !allowed.includes(origin)) return json({ ok: false, error: "origin not allowed" }, 403, cors);
+
+    if (url.pathname === "/v1/public") {
+      if (!env.STORE) return json({ ok: true, items: [] }, 200, cors);
+      const hidden = hiddenSet(env);
+      const items = (await storeCall(env, { op: "list" })).filter((s) => !hidden.has(s.handle))
+        .sort((a, b) => (b.score ?? 0) - (a.score ?? 0));
+      return new Response(JSON.stringify({ ok: true, items }), {
+        status: 200, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "public, max-age=60", ...cors },
+      });
+    }
+    // maintainer: re-score board entries from payloads still inside the 12h cache (after a model change)
+    if (url.pathname === "/v1/admin/resummarize") {
+      if (!env.STORE || !env.ADMIN_TOKEN || request.headers.get("X-Admin-Token") !== env.ADMIN_TOKEN) {
+        return json({ ok: false, error: "forbidden" }, 403, cors);
+      }
+      const hidden = hiddenSet(env);
+      const items = {};
+      for (const { handle, payload } of await storeCall(env, { op: "live" })) {
+        if (hidden.has(handle)) continue;
+        const s = summarize(payload);
+        if (s) items[handle] = s;
+      }
+      return json(await storeCall(env, { op: "summaries", items }), 200, cors);
+    }
+    if (url.pathname !== "/v1/x") return json({ ok: false, error: "not found" }, 404, cors);
 
     const handle = normalizeHandle(url.searchParams.get("handle"));
     if (!handle) return json({ ok: false, error: "请输入有效的 X 账号，例如 @vitalikbuterin" }, 400, cors);
@@ -195,7 +285,15 @@ export default {
     const ttl = Number(env.CACHE_TTL_SECONDS || 43200);
     const key = `x:${handle}`;
     const hit = await cacheGet(env, key);
-    if (hit) return json({ ok: true, cached: true, ...hit, quota: { plan: "cache" } }, 200, cors);
+    if (hit) {
+      // a payload from the older per-datacentre cache: copy it into the shared store once
+      if (env.STORE && !hit._store) await cachePut(env, key, { ...hit, _store: true }, ttl, summarize);
+      const { _store, ...rest } = hit;
+      return json({ ok: true, cached: true, ...rest, quota: { plan: "cache" } }, 200, cors);
+    }
+
+    // maintainer seeding: skips the free quota and rate limit, uses the site token
+    const admin = Boolean(env.ADMIN_TOKEN) && request.headers.get("X-Admin-Token") === env.ADMIN_TOKEN;
 
     const userToken = (request.headers.get("X-User-Token") || "").trim().replace(/^Bearer\s+/i, "");
     if (userToken && !TOKEN_RE.test(userToken)) return json({ ok: false, error: "X API 密钥格式不对" }, 400, cors);
@@ -206,14 +304,14 @@ export default {
     }
 
     const ip = request.headers.get("CF-Connecting-IP") || "unknown";
-    if (env.RATE_LIMITER) {
+    if (env.RATE_LIMITER && !admin) {
       const { success } = await env.RATE_LIMITER.limit({ key: ip });
       if (!success) return json({ ok: false, error: "请求太频繁，请一分钟后再试" }, 429, cors);
     }
 
-    let quota = { plan: own ? "byok" : "free", per_day: perIp };
+    let quota = { plan: admin ? "admin" : own ? "byok" : "free", per_day: perIp };
     let ipHash = null;
-    if (!own && env.QUOTA) {
+    if (!own && !admin && env.QUOTA) {
       ipHash = await hashIp(ip, env.IP_SALT || "ogl");
       const q = await quotaCall(env, { op: "consume", ip: ipHash, perIp, global: globalLimit });
       if (!q.ok) {
@@ -236,7 +334,7 @@ export default {
     }
 
     const payload = { source: "x-api", fetched_at: new Date().toISOString(), ...result };
-    await cachePut(env, key, payload, ttl);
+    await cachePut(env, key, { ...payload, _store: true }, ttl, summarize);
     return json({ ok: true, cached: false, ...payload, quota }, 200, cors);
   },
 };

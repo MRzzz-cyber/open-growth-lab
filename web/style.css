@@ -269,6 +269,34 @@ tr.picked td:first-child .name { background: var(--marker); color: #161616; padd
 .prose p, .prose li { font-size: 13px; line-height: 2; color: #777; }
 .prose b { color: var(--taste-ink-mid); font-weight: 500; }
 
+/* ------------------------------------------------ public board */
+.board-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 14px; }
+.kol-card {
+  display: flex; flex-direction: column; gap: 8px; text-align: left; font: inherit; color: inherit; cursor: pointer;
+  background: #fff; border: 1px solid var(--taste-line); border-radius: var(--taste-radius); padding: 14px 15px 12px; transition: border-color .2s;
+}
+.kol-card:hover { border-color: #cfcfcf; }
+@media (prefers-reduced-motion: reduce) { .kol-card { transition: none; } }
+.kc-head { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.kc-name { min-width: 0; }
+.kc-name b { display: block; font-size: 13px; font-weight: 550; letter-spacing: -.2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kc-name small { display: block; font: 10px var(--taste-mono); color: var(--taste-ink-faint); }
+.kc-score { display: flex; align-items: baseline; gap: 10px; }
+.score-s { font-size: 26px; font-weight: 500; letter-spacing: -.8px; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.kc-score .grade small { display: none; }
+.kc-meta { font-size: 11px; color: var(--taste-ink-soft); }
+.kc-topics { display: flex; flex-wrap: wrap; gap: 5px; min-height: 22px; }
+.kc-topics .chip { font-size: 10px; padding: 2px 6px; }
+.kc-foot { display: flex; justify-content: space-between; gap: 8px; padding-top: 8px; border-top: 1px solid var(--taste-line-soft); font: 9px/1.5 var(--taste-mono); color: var(--taste-ink-faint); }
+.avatar { position: relative; flex: none; display: inline-grid; place-items: center; border-radius: 50%; background: var(--taste-panel); overflow: hidden; }
+.avatar i { font: normal 10px var(--taste-mono); color: var(--taste-ink-soft); }
+.avatar img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.kol-cell { display: flex; align-items: center; gap: 10px; }
+.board-preview { margin-top: 22px; }
+.board-more { margin: 12px 0 0; font: 10px var(--taste-mono); }
+.board-more a { color: var(--taste-ink-soft); }
+.board-more a:hover { color: #111; text-decoration: underline; text-underline-offset: 3px; }
+
 .toast {
   position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); opacity: 0; pointer-events: none;
   background: var(--taste-ink); color: #fff; font-size: 11px; padding: 8px 14px; border-radius: 5px; transition: opacity .2s;

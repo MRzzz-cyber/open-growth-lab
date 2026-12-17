@@ -220,6 +220,9 @@ class KolkitTest(unittest.TestCase):
         # more followers -> more reach
         big = dict(bare, platforms={"x": {"followers": 500000}})
         self.assertGreater(kol_weight(big, "x", self.wcfg, self.cfg)["dims"]["reach"], w["dims"]["reach"])
+        # posts analysed but no crypto topic found -> authority counts as 0, not dropped
+        off_topic = dict(bare, style={"x": {}}, topics={})
+        self.assertEqual(kol_weight(off_topic, "x", self.wcfg, self.cfg)["dims"]["authority"], 0.0)
 
 
 if __name__ == "__main__":

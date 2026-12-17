@@ -202,6 +202,45 @@ export function renderLibraryRows(rows, tax) {
 }
 
 // ---------------------------------------------------------------- history
+// ---------------------------------------------------------------- public board
+const initials = (s) => String(s || "?").replace(/^@/, "").slice(0, 2).toUpperCase();
+const avatar = (e, size = 32) => `<span class="avatar" style="width:${size}px;height:${size}px">${e.avatar
+  ? `<img src="${esc(e.avatar)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ""}<i>${esc(initials(e.display_handle || e.handle))}</i></span>`;
+
+export function renderBoardCards(items, n = 9, now = Date.now()) {
+  if (!items.length) return "";
+  return `<div class="board-grid">${items.slice(0, n).map((e) => `
+    <button type="button" class="kol-card" data-kol="${esc(e.handle)}" title="打开 @${esc(e.display_handle || e.handle)} 的完整评估">
+      <div class="kc-head">${avatar(e)}<span class="kc-name"><b>${esc(e.name)}</b><small>@${esc(e.display_handle || e.handle)}</small></span></div>
+      <div class="kc-score"><span class="score-s">${Number(e.score).toFixed(1)}</span>${gradeBadge(e.grade, e.score)}</div>
+      <div class="kc-meta">${esc(e.archetype_label)} · ${fmtNum(e.followers)} 粉丝</div>
+      <div class="kc-topics">${(e.topics || []).slice(0, 2).map((t) => `<span class="chip static">${esc(t.label)}</span>`).join("")}</div>
+      <div class="kc-foot"><span>单条 ${e.post_quote ? `${usdShort(e.post_quote.low)}–${usdShort(e.post_quote.high).slice(1)}` : "—"}</span><span>${e.instant ? "即时打开" : esc(timeAgo(e.fetched_at, now))}</span></div>
+    </button>`).join("")}</div>`;
+}
+
+export function renderBoardPreview(items) {
+  if (!items.length) return "";
+  return `<section class="card board-preview"><div class="eyebrow">Public board · ${items.length} KOLs</div>
+    <h3>大家已经评估过的 KOL<em>点击查看完整报告</em></h3>
+    ${renderBoardCards(items, 6)}
+    <p class="board-more"><a href="#/board">查看全部 ${items.length} 个 →</a></p></section>`;
+}
+
+export function renderBoardRows(items, now = Date.now()) {
+  if (!items.length) return `<tr><td colspan="8" class="muted center">还没有公开记录。</td></tr>`;
+  return items.map((e, i) => `<tr>
+      <td class="num mono muted">${String(i + 1).padStart(2, "0")}</td>
+      <td>${gradeBadge(e.grade, e.score)}<span class="coverage ${e.coverage < 0.7 ? "low" : ""}">数据 ${pct(e.coverage)}</span></td>
+      <td><span class="kol-cell">${avatar(e, 28)}<span><b>${esc(e.name)}</b><span class="sub">@${esc(e.display_handle || e.handle)}</span></span></span></td>
+      <td class="num">${fmtNum(e.followers)}</td>
+      <td>${esc(e.archetype_label)}<span class="sub">${esc((e.topics || []).map((t) => t.label).join(" / "))}</span></td>
+      <td class="num">${e.post_quote ? `${usd(e.post_quote.mid)}<span class="sub">${usdShort(e.post_quote.low)}–${usdShort(e.post_quote.high).slice(1)}</span>` : "—"}</td>
+      <td class="small">${esc(timeAgo(e.fetched_at, now))}<span class="sub">${e.instant ? "即时打开" : "打开需重新读取"}</span></td>
+      <td class="num"><button class="btn small" data-kol="${esc(e.handle)}">查看</button></td>
+    </tr>`).join("");
+}
+
 export function timeAgo(iso, now = Date.now()) {
   const s = Math.max(0, (now - Date.parse(iso)) / 1000);
   if (!Number.isFinite(s)) return "—";

@@ -6,7 +6,7 @@ import * as H from "./history.js";
 
 const $ = (id) => document.getElementById(id);
 const ctx = {};
-const state = { base: null, dirty: false, kols: [], rows: [], history: [] };
+const state = { base: null, dirty: false, kols: [], rows: [], history: [], board: [] };
 
 async function loadJSON(path) {
   const res = await fetch(path, { cache: "no-cache" });
@@ -90,7 +90,7 @@ function renderEvaluation() {
   const input = readInput();
   const kol = currentKol(input);
   if (!kol) {
-    $("result").innerHTML = R.renderEmpty();
+    $("result").innerHTML = R.renderEmpty() + R.renderBoardPreview(state.board);
     return;
   }
   const platform = kol.platforms[input.platform] ? input.platform : Object.keys(kol.platforms)[0];
@@ -167,6 +167,41 @@ function goEvaluate(handle) {
   route();
 }
 
+// ------------------------------------------------------------------ public board (shared, server-side summaries)
+const BOARD_SORT = {
+  score: (a, b) => (b.score ?? 0) - (a.score ?? 0),
+  followers: (a, b) => (b.followers ?? 0) - (a.followers ?? 0),
+  price: (a, b) => (b.post_quote?.mid ?? 0) - (a.post_quote?.mid ?? 0),
+  recent: (a, b) => String(b.fetched_at).localeCompare(String(a.fetched_at)),
+};
+
+async function loadBoard() {
+  const endpoint = (ctx.web.fetch_endpoint || "").replace(/\/$/, "");
+  if (!endpoint) return;
+  try {
+    const res = await fetch(`${endpoint}/v1/public`);
+    const data = await res.json();
+    state.board = Array.isArray(data.items) ? data.items : [];
+  } catch { state.board = []; }
+  $("n-board").textContent = String(state.board.length).padStart(2, "0");
+  if (!$("tab-board").hidden) renderBoard();
+  if (!$("tab-evaluate").hidden && !state.lastKol && !state.loading) renderEvaluation();
+}
+
+function renderBoard() {
+  const terms = $("b-q").value.toLowerCase().split(/\s+/).filter(Boolean);
+  const rows = state.board.filter((e) => {
+    const hay = [e.handle, e.name, e.archetype_label, ...(e.topics || []).map((t) => t.label)].join(" ").toLowerCase();
+    return terms.every((t) => hay.includes(t));
+  }).sort(BOARD_SORT[$("b-sort").value] || BOARD_SORT.score);
+  $("b-rows").innerHTML = R.renderBoardRows(rows);
+}
+
+function openFromBoard(handle) {
+  goEvaluate(handle);
+  lookupHandle(handle);
+}
+
 function openFromHistory(handle) {
   const e = state.history.find((x) => x.handle === handle);
   if (!e) return;
@@ -221,6 +256,7 @@ async function lookupHandle(raw, briefOverride) {
     setStatus(`<b>@${R.esc(handle)}</b> · ${R.fmtNum(data.profile.followers)} 粉丝 · ${data.posts.length} 条帖子 · ${quotaText(data.quota)}`, "ok");
     history.replaceState(null, "", `#/evaluate?h=${handle}`);
     state.lookedUp = handle;
+    if (!data.cached) setTimeout(loadBoard, 1500); // a fresh lookup lands on the public board
   } catch (err) {
     setStatus(R.esc(err.message || "读取失败"), "err");
     // out of free lookups (or the site has no token): offer the own-key option right there
@@ -279,11 +315,12 @@ function renderAbout() {
 // ------------------------------------------------------------------ routing
 function route() {
   const [path, query] = location.hash.replace(/^#\/?/, "").split("?");
-  const tab = ["evaluate", "library", "history", "ratecard", "about"].includes(path) ? path : "evaluate";
+  const tab = ["evaluate", "board", "library", "history", "ratecard", "about"].includes(path) ? path : "evaluate";
   document.querySelectorAll(".tab").forEach((s) => { s.hidden = s.id !== `tab-${tab}`; });
   document.querySelectorAll("nav a[data-tab]").forEach((a) => a.classList.toggle("active", a.dataset.tab === tab));
   window.scrollTo(0, 0);
   if (tab === "history") renderHistory();
+  if (tab === "board") renderBoard();
   const params = new URLSearchParams(query || "");
   const h = params.get("h");
   if (tab === "evaluate" && h && M.normalizeHandle(h) !== state.lookedUp) {
@@ -454,6 +491,17 @@ async function init() {
     toast("已清空");
   });
   loadHistory();
+  $("b-q").addEventListener("input", renderBoard);
+  $("b-sort").addEventListener("change", renderBoard);
+  for (const id of ["b-rows", "result"]) {
+    $(id).addEventListener("click", (e) => {
+      const b = e.target.closest("[data-kol]");
+      if (!b) return;
+      e.preventDefault();
+      openFromBoard(b.dataset.kol);
+    });
+  }
+  loadBoard();
   renderHistoryChrome();
 
   renderLibrary();

@@ -109,6 +109,52 @@ await quotaStorage.put("day", "2000-01-01");
 ({ r, b } = await call("@newday"));
 check(r.status === 200 && b.quota.remaining === 1, "quota resets on a new day");
 
+// ---- shared store + public board
+{
+  const { Store } = await import("./src/index.mjs");
+  const { summarize } = await import("./src/summary.mjs");
+  const s = summarize({ profile: n.profile, posts: n.posts, fetched_at: "2026-12-17T00:00:00Z" });
+  check(s && s.handle === "example_defi" && s.grade && s.post_quote?.mid > 0 && s.topics.length, "server-side summary");
+  check(s && !JSON.stringify(s).includes("Deep dive"), "summary keeps no post text");
+  check(summarize({ profile: n.profile, posts: n.posts.slice(0, 2) }) === null, "too few posts -> no summary");
+
+  const st = memStorage();
+  st.list = async ({ prefix }) => new Map([...st._map].filter(([k]) => k.startsWith(prefix)));
+  st.delete = async (k) => { for (const x of [].concat(k)) st._map.delete(x); };
+  const storeObj = new Store({ storage: st });
+  const STORE = { idFromName: () => "public", get: () => ({ fetch: (u, init) => storeObj.fetch(new Request(u, init)) }) };
+  const env2 = { ...env, KV: undefined, STORE, QUOTA: undefined, ADMIN_TOKEN: "admin-secret-123", HIDDEN_HANDLES: "@hidden_one" };
+  const calls0 = calls.length;
+  let r2 = await worker.fetch(req("@example_defi"), env2);
+  check(r2.status === 200 && calls.length === calls0 + 2, "lookup stored in shared store");
+  r2 = await worker.fetch(req("@example_defi", { ip: "9.9.9.9" }), env2);
+  check((await r2.json()).cached === true && calls.length === calls0 + 2, "shared store serves other visitors without an X call");
+  await worker.fetch(req("@hidden_one"), env2);
+  r2 = await worker.fetch(new Request("https://w.example/v1/public", { headers: { Origin: "https://mrzzz-cyber.github.io" } }), env2);
+  const pub = await r2.json();
+  check(pub.ok && pub.items.length === 1 && pub.items[0].handle === "example_defi" && pub.items[0].instant === true, "public board lists summaries, hides opted-out");
+  check(!JSON.stringify(pub).includes("post 1 about lending"), "public board has no post text");
+  // raw payload expires after the TTL, summary stays
+  for (const [k, v] of st._map) if (k.startsWith("p:")) st._map.set(k, { ...v, exp: 0 });
+  r2 = await worker.fetch(new Request("https://w.example/v1/public"), env2);
+  const pub2 = await r2.json();
+  check(pub2.items.length === 1 && pub2.items[0].instant === false && ![...st._map.keys()].some((k) => k.startsWith("p:")), "expired raw payloads swept, summary kept");
+  // admin seeding bypasses quota and rate limit
+  const envAdmin = { ...env2, RATE_LIMITER: { limit: async () => ({ success: false }) },
+    QUOTA: { idFromName: () => "d", get: () => ({ fetch: async () => new Response(JSON.stringify({ ok: false, reason: "ip" })) }) } };
+  r2 = await worker.fetch(new Request("https://w.example/v1/x?handle=seed_me", { headers: { "X-Admin-Token": "admin-secret-123" } }), envAdmin);
+  check(r2.status === 200 && (await r2.json()).quota.plan === "admin", "admin token seeds without quota");
+  r2 = await worker.fetch(new Request("https://w.example/v1/x?handle=seed_me2", { headers: { "X-Admin-Token": "wrong" } }), envAdmin);
+  check(r2.status === 429, "wrong admin token gets no bypass");
+  // re-score from live cached payloads
+  st._map.set("s:seed_me", { handle: "seed_me", score: -1 });
+  r2 = await worker.fetch(new Request("https://w.example/v1/admin/resummarize", { headers: { "X-Admin-Token": "admin-secret-123" } }), env2);
+  const rs = await r2.json();
+  check(rs.ok && rs.updated >= 1 && st._map.get("s:seed_me").score > 0, "resummarize rewrites summaries from cached payloads");
+  r2 = await worker.fetch(new Request("https://w.example/v1/admin/resummarize"), env2);
+  check(r2.status === 403, "resummarize needs the admin token");
+}
+
 r = await worker.fetch(new Request("https://w.example/health"), env);
 const h = await r.json();
 check(h.configured === true && h.free_per_day === 2, "health");
