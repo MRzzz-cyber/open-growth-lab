@@ -1,0 +1,378 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Taste · marcuszheng.org</title>
+<style>
+  @font-face {
+    font-family: "Inter"; font-style: normal; font-weight: 400 600; font-display: swap;
+    src: url("../../web/fonts/inter-latin.woff2") format("woff2");
+    unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+  }
+  :root { --canvas: #ececec; --canvas-ink: #8a8a8a; }
+  :root {
+    --taste-ground: #ffffff;
+    --taste-panel: #f3f3f3;
+    --taste-ink: #191919;
+    --taste-ink-mid: #393939;
+    --taste-ink-soft: #838383;
+    --taste-ink-faint: #a3a3a3;
+    --taste-line: #e6e6e6;
+    --taste-line-soft: #efefef;
+    --taste-marker: #ffeb6b;
+    --taste-alert: #f34344;
+    --taste-focus: #806d35;
+    --taste-sans: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    --taste-mono: ui-monospace, SFMono-Regular, Consolas, monospace;
+    --taste-radius: 14px;
+  }
+</style>
+<script src="canvas.js"></script>
+</head>
+<body>
+<!--
+TASTE · marcuszheng.org
+Source:   https://marcuszheng.org/ (first desktop screen in source.png) · captured 2026-12-17 with measure.mjs + the site's own CSS
+          source.png is the reference: not committed, remove it before sharing
+Feels:    quiet and editorial; white paper, grey ink, mono metadata, one yellow highlighter and nothing else loud
+Rules:    - Ink #191919 titles, #838383 body, #a3a3a3 mono meta on #fff; panels #f3f3f3; never pure black body text
+          - Titles 550 at 15/24, -0.3px; page title 600 at 28/42, -0.8px with a 22px 400 #4d4d4d tail after an em dash
+          - Meta in ui-monospace 9–11px with counts padded to two digits; eyebrows uppercase, tracked 0.5–1px
+          - Hairlines 1px #e6e6e6 (inside cards #efefef); radius 14 on cards, 5 on buttons, 4 on tags; no shadows
+          - Selected = marker #ffeb6b from 28% to 88% of the line behind the text, never a filled pill or a colour swap
+          - Hover turns grey ink to #111 at once; only card borders and arrows ease, 200ms
+Swaps:    none: Inter is OFL, self-hosted latin subset; CJK falls back to PingFang SC / Microsoft YaHei as on the source
+Avoid:    shadows, gradients other than the marker, saturated colour beyond the marker and #f34344, weights above 600, pills
+-->
+
+<template id="source" data-name="Source · marcuszheng.org, first screen at 1440×900" data-w="720">
+  <style>
+    :host { display: block; background: var(--taste-ground); font: 11px/1.6 var(--taste-mono); color: var(--taste-ink-faint); }
+    img { display: block; width: 100%; height: auto; border-bottom: 1px solid var(--taste-line); }
+    p { margin: 0; padding: 10px 14px; }
+  </style>
+  <img src="source.png" alt="The first desktop screen of marcuszheng.org">
+  <p>1440 × 900 · captured 2026-12-17 · reference only, not committed</p>
+</template>
+
+<template id="palette" data-name="Palette · white paper, grey ink, one marker" data-w="640">
+  <style>
+    :host { display: block; background: var(--taste-ground); color: var(--taste-ink); font: 12px/1.6 var(--taste-sans); }
+    .wrap { padding: 28px; }
+    .strip { display: flex; height: 112px; border-radius: 14px; overflow: hidden; outline: 1px solid var(--taste-line); }
+    .keys { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-top: 20px; }
+    .keys i { display: block; width: 100%; height: 28px; border-radius: 4px; margin-bottom: 8px; outline: 1px solid var(--taste-line); }
+    .hex { font: 11px var(--taste-mono); color: var(--taste-ink); }
+    .role { color: var(--taste-ink-soft); font-size: 11px; }
+  </style>
+  <div class="wrap">
+    <div class="strip">
+      <div style="flex:62;background:#fff"></div><div style="flex:20;background:#f3f3f3"></div>
+      <div style="flex:7;background:#838383"></div><div style="flex:4;background:#393939"></div>
+      <div style="flex:3;background:#191919"></div><div style="flex:2;background:#a3a3a3"></div>
+      <div style="flex:1.2;background:#f34344"></div><div style="flex:0.8;background:#ffeb6b"></div>
+    </div>
+    <div class="keys">
+      <div><i style="background:#fff"></i><span class="hex">#ffffff</span><div class="role">ground · page and cards</div></div>
+      <div><i style="background:#f3f3f3"></i><span class="hex">#f3f3f3</span><div class="role">panel · image wells</div></div>
+      <div><i style="background:#191919"></i><span class="hex">#191919</span><div class="role">ink · titles</div></div>
+      <div><i style="background:#393939"></i><span class="hex">#393939</span><div class="role">ink mid · outcomes, figures</div></div>
+      <div><i style="background:#838383"></i><span class="hex">#838383</span><div class="role">ink soft · body copy</div></div>
+      <div><i style="background:#a3a3a3"></i><span class="hex">#a3a3a3</span><div class="role">ink faint · mono meta</div></div>
+      <div><i style="background:#ffeb6b"></i><span class="hex">#ffeb6b</span><div class="role">marker · selected only</div></div>
+      <div><i style="background:#f34344"></i><span class="hex">#f34344</span><div class="role">alert · one cover, warnings</div></div>
+    </div>
+  </div>
+</template>
+
+<template id="fonts" data-name="Fonts · Inter for words, system mono for numbers" data-w="600">
+  <style>
+    :host { display: block; background: var(--taste-ground); color: var(--taste-ink); font-family: var(--taste-sans); }
+    .card { padding: 28px; display: grid; grid-template-columns: auto 1fr; gap: 6px 28px; align-items: end; }
+    .aa { font-size: 112px; line-height: .8; letter-spacing: -0.04em; font-weight: 550; }
+    .set { font-size: 14px; line-height: 22px; color: var(--taste-ink-soft); word-break: break-all; }
+    .mono .aa, .mono .set { font-family: var(--taste-mono); }
+    .mono .aa { font-weight: 400; font-size: 88px; }
+    .weights { grid-column: 1 / -1; margin-top: 20px; border-top: 1px solid var(--taste-line); }
+    .weights div { display: flex; justify-content: space-between; align-items: baseline; padding: 10px 0; border-bottom: 1px solid var(--taste-line-soft); font-size: 20px; letter-spacing: -0.3px; }
+    .weights span { font: 400 11px var(--taste-mono); color: var(--taste-ink-faint); letter-spacing: 0; }
+    .name { grid-column: 1 / -1; margin-top: 12px; font-size: 12px; color: var(--taste-ink-soft); }
+    hr { border: 0; border-top: 1px solid var(--taste-line); margin: 0 28px; }
+  </style>
+  <div class="card">
+    <div class="aa">Aa</div>
+    <div class="set">ABCDEFGHIJKLMNOPQRSTUVWXYZ abcdefghijklmnopqrstuvwxyz 0123456789 社区内容与产品</div>
+    <div class="weights">
+      <div style="font-weight:600">Growth Ledger <span>600 · page title</span></div>
+      <div style="font-weight:550">Growth Ledger <span>550 · card and section titles, active nav</span></div>
+      <div style="font-weight:500">Growth Ledger <span>500 · figures, outcomes</span></div>
+      <div style="font-weight:400">Growth Ledger <span>400 · body, captions</span></div>
+    </div>
+    <div class="name">Inter (OFL, self-hosted latin) → PingFang SC / Microsoft YaHei for CJK</div>
+  </div>
+  <hr>
+  <div class="card mono">
+    <div class="aa">07</div>
+    <div class="set">0123456789 · 2026.10 · COMMUNITY / ECOSYSTEM ↗</div>
+    <div class="name">ui-monospace / SFMono / Consolas, 400 only: dates, counts, eyebrows, footers</div>
+  </div>
+</template>
+
+<template id="type-scale" data-name="Type scale · page title to mono footer" data-w="720">
+  <style>
+    :host { display: block; background: var(--taste-ground); color: var(--taste-ink); font-family: var(--taste-sans); }
+    .row { display: grid; grid-template-columns: 1fr 230px; align-items: baseline; gap: 20px; padding: 12px 28px; border-top: 1px solid var(--taste-line-soft); }
+    .row:first-child { border-top: 0; padding-top: 26px; }
+    .row:last-child { padding-bottom: 26px; }
+    .label { font: 11px/16px var(--taste-mono); color: var(--taste-ink-faint); }
+    .tail { font-size: 22px; font-weight: 400; letter-spacing: -0.6px; color: #4d4d4d; }
+  </style>
+  <div class="row"><span style="font:600 28px/42px var(--taste-sans);letter-spacing:-.8px">Field Notes <span class="tail">— 复盘与实验</span></span><span class="label">h1 · 600 · 28/42 · −0.8px</span></div>
+  <div class="row"><span style="font:500 24px/36px var(--taste-sans);letter-spacing:-.7px;color:#393939">2,950+</span><span class="label">figure · 500 · 24/36 · −0.7px</span></div>
+  <div class="row"><span style="font:500 23px/32px var(--taste-sans);letter-spacing:-.6px">渠道 <span style="font:11px var(--taste-mono);color:#939393;letter-spacing:0">06 个渠道</span></span><span class="label">section · 500 · 23/32 · −0.6px</span></div>
+  <div class="row"><span style="font:550 15px/24px var(--taste-sans);letter-spacing:-.3px;color:#191919">高校巡回 · 秋季站</span><span class="label">title · 550 · 15/24 · −0.3px</span></div>
+  <div class="row"><span style="font:400 13px/25px var(--taste-sans);color:#777">把合作、内容与执行连接起来，让参与真正发生。</span><span class="label">intro · 400 · 13/25 · 0</span></div>
+  <div class="row"><span style="font:400 12px/23px var(--taste-sans);color:#838383">四周共学，从报名到结业都有记录。</span><span class="label">body · 400 · 12/23 · 0</span></div>
+  <div class="row"><span style="font:500 11px/19px var(--taste-sans);color:#393939">420 人报名 · 36 个作品</span><span class="label">outcome · 500 · 11/19 · 0</span></div>
+  <div class="row"><span style="font:400 10px/16px var(--taste-mono);letter-spacing:.5px;color:#8c8c8c">GROWTH · CHANNELS · PARTNERS</span><span class="label">eyebrow · mono 10 · +0.5px</span></div>
+  <div class="row"><span style="font:400 9px/14px var(--taste-mono);color:#a3a3a3">2026.11 — 12</span><span class="label">footer · mono 9/14 · 0</span></div>
+</template>
+
+<template id="signature" data-name="Signature · index with the yellow marker and zero-padded counts" data-w="900">
+  <style>
+    :host { display: block; background: var(--taste-ground); color: var(--taste-ink); font-family: var(--taste-sans); }
+    .wrap { display: grid; grid-template-columns: 160px 1fr; gap: 48px; padding: 44px 40px 40px; }
+    .who b { display: block; font-size: 15px; font-weight: 600; letter-spacing: -.3px; }
+    .who small { font-size: 11px; color: #828282; }
+    nav { display: grid; gap: 8px; margin-top: 36px; }
+    .view { display: flex; justify-content: space-between; padding: 6px 0; font-size: 13px; color: #828282; text-decoration: none; }
+    .view small { font: 12px var(--taste-mono); color: #999; }
+    .view.active { color: #111; font-weight: 550; }
+    .view:hover { color: #111; }
+    .index { border-left: 1px solid #e7e7e7; padding-left: 12px; display: grid; gap: 6px; margin: -2px 0 6px; }
+    .index a { display: flex; justify-content: space-between; font-size: 12px; color: #888; line-height: 23px; text-decoration: none; }
+    .index a > span { padding: 0 2px; }
+    .index a small { font: 11px var(--taste-mono); color: #999; }
+    .index a.active > span { background: linear-gradient(transparent 28%, #ffeb6b 28%, #ffeb6b 88%, transparent 88%); color: #161616; }
+    .index a:hover { color: #111; }
+    a:focus-visible { outline: 2px solid var(--taste-focus); outline-offset: 4px; }
+    .eyebrow { font: 10px/1.5 var(--taste-mono); letter-spacing: .5px; color: #8c8c8c; }
+    h1 { font-size: 28px; line-height: 1.5; letter-spacing: -.8px; font-weight: 600; margin: 18px 0 19px; }
+    h1 span { font-size: 22px; font-weight: 400; letter-spacing: -.6px; color: #4d4d4d; }
+    p { margin: 0 0 6px; font-size: 15px; line-height: 1.9; color: #222; max-width: 470px; }
+    p.soft { font-size: 13px; color: #777; margin-top: 14px; }
+    .status { margin-top: 22px; font-size: 11px; color: #838383; display: flex; gap: 18px; }
+    .status a { color: #191919; text-decoration: none; }
+    .status a:hover { text-decoration: underline; text-underline-offset: 3px; }
+  </style>
+  <div class="wrap">
+    <aside>
+      <div class="who"><b>Growth Ledger</b><small>Channels &amp; Partners</small></div>
+      <nav>
+        <a class="view active" href="#">渠道 <small>12</small></a>
+        <div class="index">
+          <a class="active" href="#"><span>全部渠道</span><small>12</small></a>
+          <a href="#"><span>社媒</span><small>05</small></a>
+          <a href="#"><span>线下</span><small>04</small></a>
+          <a href="#"><span>合作方</span><small>03</small></a>
+        </div>
+        <a class="view" href="#">复盘 <small>08</small></a>
+        <a class="view" href="#">实验 <small>03</small></a>
+      </nav>
+    </aside>
+    <main>
+      <div class="eyebrow">GROWTH · CHANNELS · PARTNERS</div>
+      <h1>Growth Ledger <span>— 增长、渠道与合作</span></h1>
+      <p>一本记录每个渠道花了多少、带来了谁、留下了什么的账本。</p>
+      <p class="soft">每条记录都有日期、负责人和结果，没有结果的渠道会被标出来。</p>
+      <div class="status"><span>• 本季度 12 个渠道在跑</span><a href="#">查看账本 ↗</a></div>
+    </main>
+  </div>
+</template>
+
+<template id="card" data-name="Card · project card, rest and hover" data-w="700">
+  <style>
+    :host { display: block; background: var(--taste-ground); font-family: var(--taste-sans); }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; padding: 28px; }
+    .card { display: flex; flex-direction: column; border: 1px solid #e6e6e6; border-radius: 14px; overflow: hidden; background: #fff; transition: border-color .2s; text-decoration: none; color: inherit; }
+    .card:hover, .card.is-hover { border-color: #cfcfcf; }
+    .card:focus-visible { outline: 2px solid var(--taste-focus); outline-offset: 3px; }
+    .cover { aspect-ratio: 16/9; position: relative; overflow: hidden; background: #f34344; color: #fff; padding: 16px; display: flex; flex-direction: column; justify-content: space-between; }
+    .cover small { font: 8px var(--taste-mono); letter-spacing: 1px; opacity: .75; }
+    .cover b { font-size: 30px; line-height: 1.05; letter-spacing: -1px; font-weight: 600; }
+    .cover.paper { background: #f3f3f3; color: #191919; }
+    .cover.paper b { font-weight: 550; }
+    .arrow { position: absolute; right: 11px; bottom: 11px; width: 28px; height: 28px; display: grid; place-items: center; border-radius: 50%; background: #ffffffed; border: 1px solid #ffffff80; color: #333; font-size: 15px; opacity: 0; transform: translateY(3px); transition: .2s; }
+    .card:hover .arrow, .card.is-hover .arrow { opacity: 1; transform: none; }
+    .body { padding: 15px 16px 12px; display: flex; flex-direction: column; flex: 1; }
+    .type { font: 9px/1.5 var(--taste-mono); color: #929292; margin: 0 0 6px; }
+    h3 { font-size: 15px; line-height: 1.6; letter-spacing: -.3px; font-weight: 550; margin: 0 0 8px; color: #191919; }
+    .sum { font-size: 12px; line-height: 1.9; color: #838383; margin: 0 0 12px; }
+    .role { font-size: 10px; color: #646464; margin: 0 0 11px; }
+    .out { padding-top: 11px; border-top: 1px solid #efefef; font-size: 11px; font-weight: 500; color: #393939; }
+    .foot { display: flex; justify-content: space-between; padding: 0 16px 14px; font: 9px/1.5 var(--taste-mono); color: #a3a3a3; }
+    .foot span:last-child { color: #747474; }
+    @media (prefers-reduced-motion: reduce) { .card, .arrow { transition: none; } }
+  </style>
+  <div class="grid">
+    <a class="card" href="#">
+      <div class="cover"><small>COMMUNITY / GOVERNANCE / CONTENT</small><b>Open<br>Ledger</b><span class="arrow">↗</span></div>
+      <div class="body"><div class="type">社区构建 · 治理</div><h3>开放账本计划</h3>
+        <p class="sum">把社区预算、提案与结果写进一份公开账本，每月复盘一次。</p>
+        <div class="role">发起 / 规则设计 / 月度复盘</div><div class="out">12 期复盘 · 3 个提案落地</div></div>
+      <div class="foot"><span>2026.03 — 12</span><span>阅读复盘 ↗</span></div>
+    </a>
+    <a class="card is-hover" href="#">
+      <div class="cover paper"><small>WORKSHOP · 4 WEEKS</small><b>Build<br>Week</b><span class="arrow">↗</span></div>
+      <div class="body"><div class="type">活动 · 共学营</div><h3>四周共建营</h3>
+        <p class="sum">报名、分组、周会到结业展示，每一步都有记录。</p>
+        <div class="role">招募 / 课程 / 结业展示</div><div class="out">420 人报名 · 36 个作品</div></div>
+      <div class="foot"><span>2026.11</span><span>活动回顾 ↗</span></div>
+    </a>
+  </div>
+</template>
+
+<template id="actions" data-name="Links and buttons · rest, hover, focus" data-w="600">
+  <style>
+    :host { display: block; background: var(--taste-ground); font-family: var(--taste-sans); }
+    .grid { display: grid; grid-template-columns: 70px repeat(3, auto); justify-content: start; align-items: center; gap: 18px 22px; padding: 28px; }
+    .label { font: 10px var(--taste-mono); color: #a3a3a3; }
+    .btn { font-size: 11px; color: #555; border: 1px solid #dedede; border-radius: 5px; padding: 9px 13px; background: #fff; text-decoration: none; }
+    .btn:hover, .btn.is-hover { border-color: #999; }
+    .ink { background: #191919; color: #fff; border-color: #191919; }
+    .ink:hover, .ink.is-hover { background: #333; border-color: #333; }
+    .link { font-size: 12px; color: #191919; text-decoration: none; }
+    .link:hover, .link.is-hover { text-decoration: underline; text-underline-offset: 3px; }
+    .nav { font-size: 13px; color: #828282; text-decoration: none; }
+    .nav:hover, .nav.is-hover { color: #111; }
+    a:focus-visible, .is-focus { outline: 2px solid var(--taste-focus); outline-offset: 4px; }
+  </style>
+  <div class="grid">
+    <span></span><span class="label">rest</span><span class="label">hover</span><span class="label">focus</span>
+    <span class="label">button</span><a class="btn" href="#">下载数据</a><a class="btn is-hover" href="#">下载数据</a><a class="btn is-focus" href="#">下载数据</a>
+    <span class="label">ink</span><a class="btn ink" href="#">生成报告</a><a class="btn ink is-hover" href="#">生成报告</a><a class="btn ink is-focus" href="#">生成报告</a>
+    <span class="label">link</span><a class="link" href="#">联系我 ↗</a><a class="link is-hover" href="#">联系我 ↗</a><a class="link is-focus" href="#">联系我 ↗</a>
+    <span class="label">nav</span><a class="nav" href="#">职业经历</a><a class="nav is-hover" href="#">职业经历</a><a class="nav is-focus" href="#">职业经历</a>
+  </div>
+</template>
+
+<template id="tags" data-name="Tags and meta · bordered tags, mono eyebrow, outcome line" data-w="560">
+  <style>
+    :host { display: block; background: var(--taste-ground); font-family: var(--taste-sans); }
+    .wrap { padding: 28px; display: grid; gap: 18px; }
+    .tags { display: flex; flex-wrap: wrap; gap: 7px; }
+    .tags span { font-size: 11px; color: #666; border: 1px solid #e5e5e5; padding: 5px 9px; border-radius: 4px; }
+    .tags span.on { color: #161616; background: linear-gradient(transparent 28%, #ffeb6b 28%, #ffeb6b 88%, transparent 88%); border-color: transparent; padding: 5px 2px; }
+    .eyebrow { font: 8px var(--taste-mono); letter-spacing: 1px; color: #929292; }
+    .micro { font: 10px/1.5 var(--taste-mono); letter-spacing: .5px; color: #8c8c8c; }
+    .note { background: #f7f7f5; color: #8d8d87; font-size: 11px; line-height: 1.9; padding: 15px 18px; border-radius: 7px; }
+    .note b { display: block; font-weight: 500; color: #686861; margin-bottom: 5px; }
+  </style>
+  <div class="wrap">
+    <div class="tags"><span>预算管理</span><span>渠道评估</span><span class="on">合作复盘</span><span>内容排期</span></div>
+    <div class="eyebrow">COMMUNITY / GOVERNANCE / CONTENT</div>
+    <div class="micro">• 寻找渠道、内容与合作机会</div>
+    <div class="note"><b>备注</b>数字来自公开报名表与结业名单，不含重复报名。</div>
+  </div>
+</template>
+
+<template id="stats" data-name="Stats row · four figures between hairlines" data-w="640">
+  <style>
+    :host { display: block; background: var(--taste-ground); font-family: var(--taste-sans); }
+    .stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; border-top: 1px solid #e8e8e8; border-bottom: 1px solid #e8e8e8; padding: 20px 0; margin: 28px; }
+    strong { display: block; font-size: 24px; font-weight: 500; letter-spacing: -.7px; line-height: 1.5; color: #191919; font-variant-numeric: tabular-nums; }
+    small { display: block; font-size: 10px; color: #999; margin-top: 5px; }
+  </style>
+  <div class="stats">
+    <div><strong>2,950+</strong><small>报名</small></div>
+    <div><strong>48</strong><small>作品展示</small></div>
+    <div><strong>4 周</strong><small>共学周期</small></div>
+    <div><strong>12</strong><small>合作方</small></div>
+  </div>
+</template>
+
+<template id="corners" data-name="Corners and lines · 14 / 9 / 7 / 5 / 4, hairlines only" data-w="560">
+  <style>
+    :host { display: block; background: var(--taste-ground); font: 10px var(--taste-mono); color: #a3a3a3; }
+    .row { display: flex; gap: 18px; padding: 28px; align-items: end; }
+    .tile { width: 84px; height: 84px; border: 1px solid #e6e6e6; background: #fff; }
+    .tile.panel { background: #f3f3f3; border-color: #f3f3f3; }
+    .lines { padding: 0 28px 28px; display: grid; gap: 14px; }
+    .lines div { border-top: 1px solid; padding-top: 6px; }
+  </style>
+  <div class="row">
+    <div><div class="tile" style="border-radius:14px"></div>14 · card</div>
+    <div><div class="tile panel" style="border-radius:9px"></div>9 · image</div>
+    <div><div class="tile panel" style="border-radius:7px;background:#f7f7f5;border-color:#f7f7f5"></div>7 · note</div>
+    <div><div class="tile" style="border-radius:5px;border-color:#dedede"></div>5 · button</div>
+    <div><div class="tile" style="border-radius:4px;border-color:#e5e5e5"></div>4 · tag</div>
+  </div>
+  <div class="lines">
+    <div style="border-color:#e6e6e6">#e6e6e6 · card edge</div>
+    <div style="border-color:#efefef">#efefef · inside a card</div>
+    <div style="border-color:#e7e7e7">#e7e7e7 · index rail</div>
+  </div>
+</template>
+
+<template id="layout" data-name="Layout · 160 index, 48 gap, content to 1280" data-w="900">
+  <style>
+    :host { display: block; background: var(--taste-ground); font: 10px var(--taste-mono); color: #a3a3a3; }
+    .page { display: grid; grid-template-columns: 160px 1fr; gap: 48px; padding: 32px 40px; }
+    .side { display: grid; gap: 10px; align-content: start; }
+    .bar { height: 8px; border-radius: 2px; background: #efefef; }
+    .bar.ink { background: #191919; width: 60%; }
+    .bar.mark { background: #ffeb6b; width: 50%; }
+    .main { display: grid; gap: 14px; }
+    .head { height: 22px; width: 52%; background: #191919; border-radius: 3px; }
+    .lede { height: 10px; width: 68%; background: #e6e6e6; border-radius: 2px; }
+    .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; margin-top: 18px; }
+    .cards div { aspect-ratio: 4/5; border: 1px solid #e6e6e6; border-radius: 14px; background: linear-gradient(#f3f3f3 0 45%, #fff 45%); }
+    .note { margin-top: 10px; }
+  </style>
+  <div class="page">
+    <div class="side"><div class="bar ink"></div><div class="bar"></div><div class="bar mark"></div><div class="bar"></div><div class="bar"></div></div>
+    <div class="main"><div class="head"></div><div class="lede"></div><div class="lede" style="width:52%"></div>
+      <div class="cards"><div></div><div></div><div></div></div>
+      <div class="note">sticky index 160 · gap 48 · three cards, gap 22 · page padding 40</div></div>
+  </div>
+</template>
+
+<template id="application" data-name="Application · KOL weight card in this taste" data-w="620">
+  <style>
+    :host { display: block; background: var(--taste-ground); color: var(--taste-ink); font-family: var(--taste-sans); }
+    .card { margin: 28px; border: 1px solid #e6e6e6; border-radius: 14px; padding: 18px 20px 16px; }
+    .eyebrow { font: 10px/1.5 var(--taste-mono); letter-spacing: .5px; color: #8c8c8c; }
+    .top { display: flex; align-items: baseline; gap: 14px; margin: 8px 0 4px; }
+    .score { font-size: 40px; font-weight: 500; letter-spacing: -1.2px; line-height: 1.2; font-variant-numeric: tabular-nums; }
+    .grade { font-size: 15px; font-weight: 550; letter-spacing: -.3px; }
+    .grade span { background: linear-gradient(transparent 28%, #ffeb6b 28%, #ffeb6b 88%, transparent 88%); padding: 0 2px; }
+    .sub { font-size: 12px; color: #838383; line-height: 1.9; }
+    .dims { margin-top: 14px; border-top: 1px solid #efefef; }
+    .dim { display: grid; grid-template-columns: 72px 1fr 40px; gap: 12px; align-items: center; padding: 8px 0; border-bottom: 1px solid #efefef; font-size: 12px; color: #393939; }
+    .dim i { display: block; height: 2px; background: #efefef; position: relative; }
+    .dim i b { position: absolute; inset: 0 auto 0 0; background: #191919; }
+    .dim em { font: normal 11px var(--taste-mono); color: #393939; text-align: right; }
+    .dim.missing { color: #a3a3a3; }
+    .dim.missing em { color: #a3a3a3; }
+    .foot { display: flex; justify-content: space-between; margin-top: 12px; font: 9px/1.5 var(--taste-mono); color: #a3a3a3; }
+    .foot a { color: #747474; text-decoration: none; }
+    .foot a:hover { text-decoration: underline; text-underline-offset: 3px; }
+    .foot a:focus-visible { outline: 2px solid var(--taste-focus); outline-offset: 4px; }
+  </style>
+  <div class="card">
+    <div class="eyebrow">KOL WEIGHT · X · @EXAMPLE_DEFI</div>
+    <div class="top"><span class="score">73.6</span><span class="grade"><span>A 级</span></span></div>
+    <div class="sub">研究型 · 85,000 粉丝 · 有效触达约 17,850 · 数据完整度 100%</div>
+    <div class="dims">
+      <div class="dim">影响力<i><b style="width:51.8%"></b></i><em>51.8</em></div>
+      <div class="dim">互动质量<i><b style="width:82%"></b></i><em>82.0</em></div>
+      <div class="dim">垂直度<i><b style="width:75.5%"></b></i><em>75.5</em></div>
+      <div class="dim">可信度<i><b style="width:96%"></b></i><em>96.0</em></div>
+      <div class="dim missing">匹配度<i></i><em>—</em></div>
+    </div>
+    <div class="foot"><span>2026.12.17 · 示例数据</span><a href="#">查看报价 ↗</a></div>
+  </div>
+</template>
+</body>
+</html>

@@ -31,6 +31,14 @@
 
 缺数据的维度会被剔除，剩余权重按比例重新分配，并显示“数据完整度”。权重配置在 `config/weight.json`，网页和命令行共用同一份。
 
+### 设计
+
+网页的视觉语言按 [extract-taste](https://github.com/ibelick/skills/tree/main/skills/extract-taste) 的方法，从 [marcuszheng.org](https://marcuszheng.org/) 实测提取。配色、字体、字号阶梯、标志性元素和组件都整理成了一张可交互的品味画布 [taste/marcuszheng/](taste/marcuszheng/index.html)，本地用浏览器打开即可查看。改界面之前，先读画布顶部的规则和 `:root` 变量。
+
+- 白底、灰色正文、等宽字体的元信息；1px 细线、14px 圆角，不用阴影
+- 唯一的强调色是荧光笔划痕 `#ffeb6b`，只用于选中状态和关键数字
+- 字体 Inter（OFL 协议，自托管拉丁字符子集，见 `web/fonts/OFL.txt`），中文使用系统字体
+
 ## 四个模块
 
 | 模块 | 目录 | 内容 |

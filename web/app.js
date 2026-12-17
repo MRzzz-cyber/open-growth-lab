@@ -80,8 +80,7 @@ function renderEvaluation() {
   const input = readInput();
   const kol = currentKol(input);
   if (!kol) {
-    $("result").innerHTML = `<div class="card empty center"><h3>输入粉丝数即可开始</h3>
-      <p class="muted">也可以从「从 KOL 库载入」选择一个示例。</p></div>`;
+    $("result").innerHTML = R.renderEmpty();
     return;
   }
   const platform = kol.platforms[input.platform] ? input.platform : Object.keys(kol.platforms)[0];
@@ -141,6 +140,7 @@ function route() {
   const tab = ["evaluate", "library", "ratecard", "about"].includes(path) ? path : "evaluate";
   document.querySelectorAll(".tab").forEach((s) => { s.hidden = s.id !== `tab-${tab}`; });
   document.querySelectorAll("nav a[data-tab]").forEach((a) => a.classList.toggle("active", a.dataset.tab === tab));
+  window.scrollTo(0, 0);
   const s = new URLSearchParams(query || "").get("s");
   if (tab === "evaluate" && s && s !== state.restored) {
     try {
@@ -163,6 +163,10 @@ async function init() {
   Object.assign(ctx, { tax: new K.Taxonomy(taxonomy), pricing, collab, funnel, weight });
   state.kols = kols;
   state.rows = M.libraryRows(kols, ctx);
+  const pad2 = (n) => String(n).padStart(2, "0");
+  $("n-kols").textContent = pad2(state.rows.length);
+  $("n-platforms").textContent = pad2(Object.keys(pricing.platforms).length);
+  $("n-dims").textContent = pad2(Object.keys(weight.weights).length);
 
   const platforms = Object.keys(pricing.platforms);
   const langs = Object.keys(pricing.language_multipliers);
