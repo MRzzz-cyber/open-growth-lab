@@ -127,11 +127,17 @@ const AMBASSADOR_ROLE = /\bambassador\b|\bamb\b(?=\s*@)|大使/i;
 const ORG_MENTION = /@([A-Za-z0-9_]{2,15})/;
 
 export function detectAffiliation(bio) {
-  const org = (bio || "").match(ORG_MENTION);
-  if (!org) return null;
-  const role = (bio || "").match(INSIDER_ROLE);
-  if (role) return { role: role[0].trim(), org: org[1], tier: "team" };
-  if (AMBASSADOR_ROLE.test(bio || "")) return { role: "Ambassador", org: org[1], tier: "ambassador" };
+  bio = bio || "";
+  // the @project nearest the role word: first mention after it, else the last one before it (mirrors classify.py)
+  const orgNear = (pos) => {
+    const ms = [...bio.matchAll(new RegExp(ORG_MENTION.source, "g"))].map((m) => [m.index, m[1]]);
+    const after = ms.filter(([i]) => i >= pos), before = ms.filter(([i]) => i < pos);
+    return after.length ? after[0][1] : before.length ? before[before.length - 1][1] : null;
+  };
+  const role = bio.match(INSIDER_ROLE);
+  if (role && orgNear(role.index)) return { role: role[0].trim(), org: orgNear(role.index), tier: "team" };
+  const amb = bio.match(AMBASSADOR_ROLE);
+  if (amb && orgNear(amb.index)) return { role: "Ambassador", org: orgNear(amb.index), tier: "ambassador" };
   return null;
 }
 
@@ -537,7 +543,8 @@ export function analyze(kol, brief, pcfg, ccfg, funnel, wcfg, platformOverride) 
   if (topicSim !== null && topicSim < minSim) skip.push(`受众话题相似度 ${topicSim.toFixed(2)} 低于 ${minSim}`);
 
   if (quality === null) weak.push("没有互动数据，质量未知");
-  else if (quality < 50) weak.push(`质量分 ${quality} 偏低`);
+  else if (quality < 50 && arch !== "insider") weak.push(`质量分 ${quality} 偏低`);
+  else if (quality < 50) notes.push(`质量分 ${quality} 偏低：帖子互动弱，但项目方成员的价值主要在身份和生态资源`);
   if (disc.undisclosed_alleged) weak.push("有公开调查指称的未披露收款");
   if (arch === "insider" && kol.affiliation) {
     notes.push(`身份：@${kol.affiliation.org} ${kol.affiliation.role}（来自简介）。在职成员合作通常需所属项目方许可，竞品合作可能受限；更适合生态联合活动、Workshop、AMA 嘉宾或长期大使`);

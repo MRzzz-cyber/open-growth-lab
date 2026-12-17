@@ -189,6 +189,7 @@ console.log(`${checks - failures}/${checks} checks passed`);
   check(K.detectAffiliation("Digital Artist | Amb @Injective $INJ")?.tier === "ambassador", "ambassador tier");
   check(K.detectAffiliation("Core Member @lxdao_official")?.tier === "team", "core member is team");
   check(K.refineArchetype("trader", "Ambassador @injective", 700) === "trader", "ambassadors keep their type");
+  check(K.detectAffiliation("Cooking @INJ_Pass | Ambassador @injective")?.org === "injective", "org nearest the role");
   check(K.refineArchetype("news", bio, 812) === "insider" && K.refineArchetype("news", bio, 3e6) === "news", "insider only below mass reach");
   check(!("memecoin" in ctx.tax.scoreText("LFG")), "LFG is not memecoin");
   const posts = ["good jobs! https://t.co/a", "LFG https://t.co/b", "lets build together! https://t.co/c", "see ya in Bangkok! https://t.co/d"]

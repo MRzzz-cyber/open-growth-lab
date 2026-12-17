@@ -119,8 +119,10 @@ def analyze(kol, brief, pcfg, ccfg, funnel, wcfg=None):
 
     if quality is None:
         weak.append("没有互动数据，质量未知")
-    elif quality < 50:
+    elif quality < 50 and arch != "insider":
         weak.append(f"质量分 {quality} 偏低")
+    elif quality < 50:
+        notes.append(f"质量分 {quality} 偏低：帖子互动弱，但项目方成员的价值主要在身份和生态资源")
     if disc["undisclosed_alleged"]:
         weak.append("有公开调查指称的未披露收款")
     aff = kol.get("affiliation")

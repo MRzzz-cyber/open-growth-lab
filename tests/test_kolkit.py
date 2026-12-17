@@ -61,6 +61,7 @@ class KolkitTest(unittest.TestCase):
         self.assertEqual(detect_affiliation("Digital Artist | Amb @Injective $INJ")["tier"], "ambassador")
         self.assertEqual(detect_affiliation("Core Member @lxdao_official")["tier"], "team")
         self.assertEqual(refine_archetype("trader", "Ambassador @injective", 700), "trader")  # ambassadors keep their type
+        self.assertEqual(detect_affiliation("Cooking @INJ_Pass | Ambassador @injective")["org"], "injective")
         self.assertIsNone(detect_affiliation("DevRel, building cool stuff"))  # no project named
         self.assertIsNone(detect_affiliation("fan of @injective"))            # no role
         self.assertEqual(refine_archetype("news", bio, 812), "insider")
@@ -80,6 +81,8 @@ class KolkitTest(unittest.TestCase):
         self.assertEqual((r["verdict"], r["top_pick"]), ("go", "ambassador"))
         self.assertTrue(any("@injective" in x for x in r["reasons"]))
         self.assertIsNone(r["target_price_usd"])  # no reach-based haggling for insiders
+        weak = dict(kol, quality={"x": {"score": 40}})
+        self.assertEqual(analyze(weak, {}, self.cfg, self.ccfg, self.funnel, self.wcfg)["verdict"], "go")
         style = {"contract_address_ratio": 0, "cashtag_ratio": 0, "thread_ratio": 0,
                  "avg_length": 50, "link_ratio": 0}
         self.assertEqual(infer_archetype(style, {"defi": 0.3, "ai_agents": 0.3}, 400_000), "mass_reach")
