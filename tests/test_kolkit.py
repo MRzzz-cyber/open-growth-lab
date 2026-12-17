@@ -60,7 +60,7 @@ class KolkitTest(unittest.TestCase):
         self.assertEqual(detect_affiliation(bio), {"role": "DevRel", "org": "injective", "tier": "team"})
         self.assertEqual(detect_affiliation("Digital Artist | Amb @Injective $INJ")["tier"], "ambassador")
         self.assertEqual(detect_affiliation("Core Member @lxdao_official")["tier"], "team")
-        self.assertEqual(refine_archetype("trader", "Ambassador @injective", 700), "trader")  # ambassadors keep their type
+        self.assertEqual(refine_archetype("trader", "Ambassador @injective", 700), "community_ambassador")
         self.assertEqual(detect_affiliation("Cooking @INJ_Pass | Ambassador @injective")["org"], "injective")
         self.assertIsNone(detect_affiliation("DevRel, building cool stuff"))  # no project named
         self.assertIsNone(detect_affiliation("fan of @injective"))            # no role
@@ -83,6 +83,19 @@ class KolkitTest(unittest.TestCase):
         self.assertIsNone(r["target_price_usd"])  # no reach-based haggling for insiders
         weak = dict(kol, quality={"x": {"score": 40}})
         self.assertEqual(analyze(weak, {}, self.cfg, self.ccfg, self.funnel, self.wcfg)["verdict"], "go")
+        ambassador = dict(weak, archetype=refine_archetype("news", "Amb @Injective", 812),
+                          affiliation=detect_affiliation("Amb @Injective"))
+        def evaluate(brief):
+            return analyze(ambassador, brief, self.cfg, self.ccfg, self.funnel, self.wcfg)
+        r = evaluate({})
+        self.assertEqual((r["verdict"], r["top_pick"], r["quote"]["per_month_mid"]), ("go", "ambassador", 1000))
+        self.assertIsNone(r["roi"])
+        self.assertIsNone(r["target_price_usd"])
+        self.assertEqual(evaluate({"budget_per_kol_usd": 1200})["target_price_usd"], 1200)
+        self.assertEqual(evaluate({"floors": {"min_quality": 55}})["verdict"], "skip")
+        self.assertEqual(evaluate({"preferred_collabs": ["activity"]})["verdict"], "skip")
+        ambassador["quality"] = {"x": {"score": 56.2}}
+        self.assertEqual(evaluate({"preferred_collabs": ["activity"]})["top_pick"], "activity")
         style = {"contract_address_ratio": 0, "cashtag_ratio": 0, "thread_ratio": 0,
                  "avg_length": 50, "link_ratio": 0}
         self.assertEqual(infer_archetype(style, {"defi": 0.3, "ai_agents": 0.3}, 400_000), "mass_reach")

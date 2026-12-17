@@ -257,7 +257,7 @@ YouTube 的市场惯例是按预期曝光计价：普通赛道每千次 $10–50
 | 项 | 规则 |
 |---|---|
 | 识别 | 只看本人公开的简介：同时出现职位词（DevRel、Developer Advocate、Founder、CEO/CTO、Head of、Core Member/Contributor、Ecosystem/Community Lead、生态负责人、核心成员等）和 @项目账号。职位对应离它最近的那个 @ |
-| 分档 | **核心成员**（上面的职位词）→ 粉丝 < 15 万时归为“项目方成员”；≥ 15 万保留原类型，只提示“通常不接付费推广，需走官方渠道”。**项目大使**（Ambassador / Amb @项目 / 大使）→ 类型和报价不变，只提示竞品冲突 |
+| 分档 | 核心成员粉丝 < 15 万时归为“项目方成员”，≥ 15 万保留原类型。项目方大使适用下方单独的月费规则 |
 | 类型 | 项目方成员 / Insider；首选长期大使，Workshop / AMA 嘉宾“推荐”，单条推广“视情况”，返佣“不推荐” |
 | 单项报价下限 | $300（`pricing.json → archetype_min_price_usd`） |
 | 合作下限 | 单次 $300–800、上线打包 $800–2,000、活动 $600–1,500、长期大使 **$1,500–4,000 / 月**（`collab_types.json → role_floors`） |
@@ -266,13 +266,20 @@ YouTube 的市场惯例是按预期曝光计价：普通赛道每千次 $10–50
 | 权重 | 垂直度 +25 |
 | 提示 | 在职成员合作通常需所属项目方许可，竞品合作可能受限 |
 
-**示例**（真实数据，2026-12-17）：
+### 项目方大使（2026-12-18）
+
+简介注明 Ambassador、Amb @项目或大使及项目账号时，优先推荐长期大使。默认每月 3 条原创、3 条引用转发，每季度 1 次 Space 或直播。月费估算区间的低端和高端分别至少为 $500 和 $1,500，交付物估价更高时取较高值。默认按 3 个月计算总预算。单帖报价独立展示。
+
+长期大使合作按合同总预算判断是否还价。曝光转化模型无法衡量社区维护，故不展示该方案的曝光 ROI。质量分在 35 至 50 之间（不含 50）时提醒核实活动成果，低于 35 仍跳过。显式选择活动或上线合作时沿用对应筛选规则。签约前请核实身份和排他条款。
+
+**示例**（基于 2026-12-17 的公开简介和模型估算）
 
 | 账号 | 简介关键内容 | 识别结果 | 首选合作 |
 |---|---|---|---|
 | @chuhanVcrypto（812 粉） | Injective(@injective) APAC DevRel | 项目方成员 · @injective DevRel | 长期大使 $1.5k–4k / 月（修正前：资讯号、100% Meme、单条 $40–60） |
 | @Bitzack_01（809 粉） | Core Member @lxdao_official | 项目方成员 · @lxdao_official | 长期大使 |
-| @iamSuBC | Cooking @INJ_Pass ｜ Ambassador @injective | 项目大使 · @injective（不是 @INJ_Pass） | 按原类型计算 |
+| @iamSuBC | Cooking @INJ_Pass ｜ Ambassador @injective | 项目方大使 · @injective | 长期大使 |
+| @Maryam_inj | Amb @Injective | 项目方大使 · @Injective | 长期大使，月费估算 $500–1,500 |
 | @brian_armstrong（390 万粉） | CEO @Coinbase | 保留原类型，提示“需走官方渠道” | — |
 
 🔴 下限数值是判断出的占位值，没有市场数据，需要用真实成交价校准。

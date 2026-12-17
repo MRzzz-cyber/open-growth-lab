@@ -2,6 +2,7 @@
   "version": "0.2.0",
   "note": "Collaboration types × archetypes. Prices are NOT fixed amounts: they are built from the per-deliverable model in pricing.json (follower-scaled), times count, times bundle discount. Recommendations are starting points — challenge them with reviews data.",
   "archetypes": {
+    "community_ambassador": {"label": "项目方大使 / Ambassador", "primary_format": "post", "default_pick": "ambassador"},
     "trader":     {"label": "交易员 / Trader",          "primary_format": "post",   "default_pick": "activity"},
     "degen":      {"label": "Meme 喊单 / Degen",         "primary_format": "post",   "default_pick": "affiliate"},
     "researcher": {"label": "研究型 / Researcher",       "primary_format": "thread", "default_pick": "oneshot"},
@@ -14,6 +15,7 @@
     "insider":    {"label": "项目方成员 / Insider",      "primary_format": "thread", "default_pick": "ambassador"}
   },
   "recommendations": {
+    "community_ambassador": {"oneshot": "maybe", "launch": "yes", "activity": "yes", "ambassador": "yes", "affiliate": "no"},
     "trader":     {"oneshot": "yes",   "launch": "yes",   "activity": "yes",   "ambassador": "yes",   "affiliate": "yes"},
     "degen":      {"oneshot": "maybe", "launch": "maybe", "activity": "maybe", "ambassador": "no",    "affiliate": "yes"},
     "researcher": {"oneshot": "yes",   "launch": "yes",   "activity": "maybe", "ambassador": "yes",   "affiliate": "maybe"},
@@ -26,6 +28,7 @@
     "insider":    {"oneshot": "maybe", "launch": "yes",   "activity": "yes",   "ambassador": "yes",   "affiliate": "no"}
   },
   "recommendation_notes": {
+    "community_ambassador/ambassador": "确认现有大使协议的排他条款，按月约定原创内容、社区互动和活动交付",
     "insider/oneshot": "在职成员发付费推文通常需要公司审批，也容易被视为利益冲突",
     "insider/activity": "适合 Workshop 讲师、黑客松评委、AMA 嘉宾",
     "insider/ambassador": "按月付费的生态大使 / 顾问，价值在开发者关系和生态资源",
@@ -40,6 +43,7 @@
   "tool_builder_multiplier": 1.2,
   "role_floors_note": "USD floors by role, independent of audience size (per month for monthly collabs). Judgment placeholders, not market data: calibrate with real deals.",
   "role_floors": {
+    "community_ambassador": {"ambassador": [500, 1500]},
     "insider": {
       "oneshot": [300, 800],
       "launch": [800, 2000],

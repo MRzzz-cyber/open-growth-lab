@@ -24,7 +24,7 @@ TOOL_BUILDER = re.compile(
 
 # Stable archetype ids. Labels / collab recommendations live in config/collab_types.json.
 ARCHETYPES = ["trader", "degen", "researcher", "builder", "educator", "creator", "news",
-              "mass_reach", "generalist", "insider"]
+              "mass_reach", "generalist", "insider", "community_ambassador"]
 MASS_REACH_FOLLOWERS = 150_000
 
 
@@ -136,8 +136,10 @@ def detect_affiliation(bio):
 
 
 def refine_archetype(archetype, bio, followers=None):
-    """A stated project role wins below mass reach; otherwise the bio only fills in generic archetypes."""
+    """Prefer declared ambassador roles, and team roles below mass reach."""
     aff = detect_affiliation(bio)
+    if aff and aff["tier"] == "ambassador":
+        return "community_ambassador"
     if aff and aff["tier"] == "team" and (not followers or followers < MASS_REACH_FOLLOWERS):
         return "insider"
     if archetype in ("generalist", "mass_reach"):

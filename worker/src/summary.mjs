@@ -39,7 +39,7 @@ export function summarize(payload, now = new Date().toISOString()) {
     topics,
     quality: report.quality,
     post_quote: post ? { low: post.low, mid: post.mid, high: post.high } : null,
-    pick: report.quote ? { collab: report.quote.collab, label: report.quote.label, low: report.quote.low, mid: report.quote.mid, high: report.quote.high } : null,
+    pick: report.quote ? { collab: report.quote.collab, label: report.quote.label, low: report.quote.low, mid: report.quote.mid, high: report.quote.high, months: report.quote.months } : null,
     languages: kol.languages,
     posts_analyzed: (payload.posts || []).length,
     fetched_at: payload.fetched_at || now,

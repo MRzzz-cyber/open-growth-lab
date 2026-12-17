@@ -117,8 +117,14 @@ def analyze(kol, brief, pcfg, ccfg, funnel, wcfg=None):
     if topic_sim is not None and topic_sim < min_sim:
         skip.append(f"受众话题相似度 {topic_sim:.2f} 低于 {min_sim}")
 
+    pick = _top_pick(arch, matrix, brief, ccfg)
+    monthly_ambassador = arch == "community_ambassador" and pick == "ambassador"
+    if monthly_ambassador:
+        notes.append("月费为模型估算，含每月 3 条原创、3 条引用转发及每季度 1 次 Space 或直播。签约前核实大使身份和排他条款。")
     if quality is None:
         weak.append("没有互动数据，质量未知")
+    elif quality < 50 and monthly_ambassador:
+        notes.append(f"质量分 {quality} 偏低，建议先核实社区活跃度和过往活动成果")
     elif quality < 50 and arch != "insider":
         weak.append(f"质量分 {quality} 偏低")
     elif quality < 50:
@@ -134,7 +140,6 @@ def analyze(kol, brief, pcfg, ccfg, funnel, wcfg=None):
     elif aff:
         notes.append(f"身份：@{aff['org']} 大使（来自简介）。合作前确认是否与其所在生态存在竞争")
 
-    pick = _top_pick(arch, matrix, brief, ccfg)
     if skip:
         # quality is already covered by the skip reasons; keep only non-duplicate weak signals
         weak = [w for w in weak if "质量" not in w]
@@ -151,7 +156,7 @@ def analyze(kol, brief, pcfg, ccfg, funnel, wcfg=None):
         verdict = "go"
 
     quote = by_id.get(pick) if pick else None
-    roi = estimate_roi(kol, platform, quote, brief, funnel, ccfg) if quote else None
+    roi = estimate_roi(kol, platform, quote, brief, funnel, ccfg) if quote and not monthly_ambassador else None
     target_price = None
     if verdict == "go" and quote:
         budget = brief.get("budget_per_kol_usd")

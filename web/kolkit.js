@@ -3,7 +3,7 @@
 // output with values precomputed by Python (`python -m kolkit build-web`).
 
 export const ARCHETYPES = ["trader", "degen", "researcher", "builder", "educator", "creator", "news",
-  "mass_reach", "generalist", "insider"];
+  "mass_reach", "generalist", "insider", "community_ambassador"];
 export const MASS_REACH_FOLLOWERS = 150000;
 
 const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
@@ -147,9 +147,10 @@ export function detectAffiliation(bio) {
   return null;
 }
 
-/** A stated project role wins below mass reach; otherwise the bio only fills in generic archetypes. */
+/** Prefer declared ambassador roles, and team roles below mass reach. */
 export function refineArchetype(archetype, bio, followers) {
   const aff = detectAffiliation(bio);
+  if (aff?.tier === "ambassador") return "community_ambassador";
   if (aff && aff.tier === "team" && (!followers || followers < MASS_REACH_FOLLOWERS)) return "insider";
   return archetype === "generalist" || archetype === "mass_reach" ? archetypeFromBio(bio) || archetype : archetype;
 }
@@ -548,7 +549,11 @@ export function analyze(kol, brief, pcfg, ccfg, funnel, wcfg, platformOverride) 
   const minSim = brief.min_topic_similarity ?? 0.15;
   if (topicSim !== null && topicSim < minSim) skip.push(`受众话题相似度 ${topicSim.toFixed(2)} 低于 ${minSim}`);
 
+  let pick = topPick(arch, matrix, brief, ccfg);
+  const monthlyAmbassador = arch === "community_ambassador" && pick === "ambassador";
+  if (monthlyAmbassador) notes.push("月费为模型估算，含每月 3 条原创、3 条引用转发及每季度 1 次 Space 或直播。签约前核实大使身份和排他条款。");
   if (quality === null) weak.push("没有互动数据，质量未知");
+  else if (quality < 50 && monthlyAmbassador) notes.push(`质量分 ${quality} 偏低，建议先核实社区活跃度和过往活动成果`);
   else if (quality < 50 && arch !== "insider") weak.push(`质量分 ${quality} 偏低`);
   else if (quality < 50) notes.push(`质量分 ${quality} 偏低：帖子互动弱，但项目方成员的价值主要在身份和生态资源`);
   if (disc.undisclosed_alleged) weak.push("有公开调查指称的未披露收款");
@@ -560,7 +565,6 @@ export function analyze(kol, brief, pcfg, ccfg, funnel, wcfg, platformOverride) 
     notes.push(`身份：@${kol.affiliation.org} 大使（来自简介）。合作前确认是否与其所在生态存在竞争`);
   }
 
-  let pick = topPick(arch, matrix, brief, ccfg);
   let verdict;
   if (skip.length) { verdict = "skip"; weak = weak.filter((w) => !w.includes("质量")); }
   else if (weak.length && byId.affiliate && byId.affiliate.recommended !== "no") { verdict = "affiliate_only"; pick = "affiliate"; }
@@ -569,7 +573,7 @@ export function analyze(kol, brief, pcfg, ccfg, funnel, wcfg, platformOverride) 
   else verdict = "go";
 
   const quote = pick ? byId[pick] : null;
-  const roi = quote ? estimateRoi(kol, platform, quote, brief, funnel, ccfg) : null;
+  const roi = quote && !monthlyAmbassador ? estimateRoi(kol, platform, quote, brief, funnel, ccfg) : null;
   let target = null;
   if (verdict === "go" && quote) {
     const budget = brief.budget_per_kol_usd;

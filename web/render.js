@@ -86,8 +86,12 @@ export function renderVerdict(r) {
       stat(q.high >= 10000 ? `${usdShort(q.low)}–${usdShort(q.high).slice(1)}` : `${usd(q.low)}–${usd(q.high).slice(1)}`, "报价区间"),
       stat(q.mid >= 100000 ? usdShort(q.mid) : usd(q.mid), `中位 · 可信度 ${q.confidence}`),
     ];
-    if (r.target_price_usd) figures.push(stat(`<span class="marked">${usd(r.target_price_usd)}</span>`, "建议还价"));
-    if (q.per_month_mid) figures.push(stat(usd(q.per_month_mid), `月均 × ${q.months} 月`));
+    if (q.per_month_mid) {
+      figures[0] = stat(`${usd(q.low / q.months)}–${usd(q.high / q.months).slice(1)}`, "每月报价");
+      figures[1] = stat(usd(q.per_month_mid), "月费中位数");
+      figures.push(stat(`${usd(q.low)}–${usd(q.high).slice(1)}`, `${q.months} 个月总价`));
+    }
+    if (r.target_price_usd) figures.push(stat(`<span class="marked">${usd(r.target_price_usd)}</span>`, q.per_month_mid ? "建议还价（总价）" : "建议还价"));
     if (q.rev_share_pct) figures.push(stat(`${q.rev_share_pct[0]}–${q.rev_share_pct[1]}%`, "分成"));
     body = `<div class="kv"><div><span>首选合作</span><b>${esc(q.label)} <code>${esc(q.collab)}</code></b></div>
         <div><span>周期</span><b>${esc(q.term)}</b></div></div>
@@ -208,6 +212,12 @@ const initials = (s) => String(s || "?").replace(/^@/, "").slice(0, 2).toUpperCa
 const avatar = (e, size = 32) => `<span class="avatar" style="width:${size}px;height:${size}px">${e.avatar
   ? `<img src="${esc(e.avatar)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ""}<i>${esc(initials(e.display_handle || e.handle))}</i></span>`;
 
+function boardMonthly(e) {
+  const q = e.pick;
+  return q?.collab === "ambassador" && q.months > 1
+    ? `大使 ${usdShort(q.low / q.months)}–${usdShort(q.high / q.months).slice(1)}/月` : "";
+}
+
 export function renderBoardCards(items, n = 9, now = Date.now()) {
   if (!items.length) return "";
   return `<div class="board-grid">${items.slice(0, n).map((e) => `
@@ -216,7 +226,7 @@ export function renderBoardCards(items, n = 9, now = Date.now()) {
       <div class="kc-score"><span class="score-s">${Number(e.score).toFixed(1)}</span>${gradeBadge(e.grade, e.score)}</div>
       <div class="kc-meta">${esc(e.archetype_label)} · ${fmtNum(e.followers)} 粉丝</div>
       <div class="kc-topics">${(e.topics || []).slice(0, 2).map((t) => `<span class="chip static">${esc(t.label)}</span>`).join("")}</div>
-      <div class="kc-foot"><span>单条 ${e.post_quote ? `${usdShort(e.post_quote.low)}–${usdShort(e.post_quote.high).slice(1)}` : "—"}</span><span>${esc(timeAgo(e.fetched_at, now))}${e.fresh ? " · 不计次" : ""}</span></div>
+      <div class="kc-foot"><span>${boardMonthly(e) || (e.post_quote ? `单条 ${usdShort(e.post_quote.low)}–${usdShort(e.post_quote.high).slice(1)}` : "—")}</span><span>${esc(timeAgo(e.fetched_at, now))}${e.fresh ? " · 不计次" : ""}</span></div>
     </button>`).join("")}</div>`;
 }
 
@@ -235,7 +245,7 @@ export function renderBoardRows(items, now = Date.now()) {
       <td>${gradeBadge(e.grade, e.score)}<span class="coverage ${e.coverage < 0.7 ? "low" : ""}">数据 ${pct(e.coverage)}</span></td>
       <td><span class="kol-cell">${avatar(e, 28)}<span><b>${esc(e.name)}</b><span class="sub">@${esc(e.display_handle || e.handle)}</span></span></span></td>
       <td class="num">${fmtNum(e.followers)}</td>
-      <td>${esc(e.archetype_label)}<span class="sub">${esc((e.topics || []).map((t) => t.label).join(" / "))}</span></td>
+      <td>${esc(e.archetype_label)}${boardMonthly(e) ? `<span class="sub">${boardMonthly(e)}</span>` : ""}<span class="sub">${esc((e.topics || []).map((t) => t.label).join(" / "))}</span></td>
       <td class="num">${e.post_quote ? `${usd(e.post_quote.mid)}<span class="sub">${usdShort(e.post_quote.low)}–${usdShort(e.post_quote.high).slice(1)}</span>` : "—"}</td>
       <td class="small">${esc(timeAgo(e.fetched_at, now))}<span class="sub">${e.fresh ? "打开不计次" : "打开会重新读取"}</span></td>
       <td class="num"><button class="btn small" data-kol="${esc(e.handle)}">查看</button></td>
