@@ -90,7 +90,8 @@ function renderEvaluation() {
   const input = readInput();
   const kol = currentKol(input);
   if (!kol) {
-    $("result").innerHTML = R.renderEmpty() + R.renderBoardPreview(state.board);
+    // with a public board, the cards themselves are the call to action; the empty hint is only for a cold start
+    $("result").innerHTML = state.board.length ? R.renderBoardPreview(state.board) : R.renderEmpty();
     return;
   }
   const platform = kol.platforms[input.platform] ? input.platform : Object.keys(kol.platforms)[0];

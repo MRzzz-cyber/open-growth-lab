@@ -292,7 +292,7 @@ tr.picked td:first-child .name { background: var(--marker); color: #161616; padd
 .avatar i { font: normal 10px var(--taste-mono); color: var(--taste-ink-soft); }
 .avatar img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .kol-cell { display: flex; align-items: center; gap: 10px; }
-.board-preview { margin-top: 22px; }
+.board-preview { margin-top: 0; }
 .board-more { margin: 12px 0 0; font: 10px var(--taste-mono); }
 .board-more a { color: var(--taste-ink-soft); }
 .board-more a:hover { color: #111; text-decoration: underline; text-underline-offset: 3px; }

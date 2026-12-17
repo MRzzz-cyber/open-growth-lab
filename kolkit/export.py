@@ -161,7 +161,31 @@ def build_web(kols, cfg, ccfg, wcfg, out_dir, tax=None, funnel=None):
         with open(out / "data" / "parity.json", "w", encoding="utf-8", newline="\n") as f:
             json.dump(_parity_fixture(clean, tax, cfg, ccfg, funnel, wcfg), f, ensure_ascii=False, indent=1)
     (out / ".nojekyll").write_text("")
+    _version_assets(out)
     return out
+
+
+def _version_assets(out):
+    """Cache-bust: add ?v=<content hash> to the page's CSS/JS and to relative ES module imports,
+    so browsers never run a stale mix of old and new files after a deploy."""
+    import hashlib
+    import re
+
+    h = hashlib.sha256()
+    for p in sorted(out.rglob("*")):
+        if p.is_file() and p.suffix in (".js", ".css", ".json", ".html"):
+            h.update(p.relative_to(out).as_posix().encode())
+            h.update(p.read_bytes())
+    v = h.hexdigest()[:10]
+    index = out / "index.html"
+    html = index.read_text(encoding="utf-8")
+    html = html.replace('href="style.css"', f'href="style.css?v={v}"').replace('src="app.js"', f'src="app.js?v={v}"')
+    index.write_text(html, encoding="utf-8", newline="\n")
+    for js in out.glob("*.js"):
+        src = js.read_text(encoding="utf-8")
+        src = re.sub(r'(from\s+|import\()(["\'])\./([\w-]+\.js)\2', lambda m: f'{m.group(1)}{m.group(2)}./{m.group(3)}?v={v}{m.group(2)}', src)
+        js.write_text(src, encoding="utf-8", newline="\n")
+    (out / "version.txt").write_text(v + "\n")
 
 
 def write_index_csv(rows, path):

@@ -222,7 +222,7 @@ export function renderBoardCards(items, n = 9, now = Date.now()) {
 export function renderBoardPreview(items) {
   if (!items.length) return "";
   return `<section class="card board-preview"><div class="eyebrow">Public board · ${items.length} KOLs</div>
-    <h3>大家已经评估过的 KOL<em>点击查看完整报告</em></h3>
+    <h3>大家已经评估过的 KOL<em>点击卡片查看完整报告，或在左侧输入任意 X 账号</em></h3>
     ${renderBoardCards(items, 6)}
     <p class="board-more"><a href="#/board">查看全部 ${items.length} 个 →</a></p></section>`;
 }
