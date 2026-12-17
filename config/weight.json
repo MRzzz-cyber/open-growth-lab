@@ -1,0 +1,35 @@
+{
+  "version": "0.3.0",
+  "note": "KOL Weight Score (0-100). Dimensions with missing data are dropped and the remaining weights re-normalised; 'coverage' reports how much of the total weight had data. Shared by kolkit (Python) and the web app (JS).",
+  "weights": {
+    "reach": 0.25,
+    "engagement": 0.30,
+    "authority": 0.15,
+    "trust": 0.15,
+    "fit": 0.15
+  },
+  "labels": {
+    "reach": "影响力",
+    "engagement": "互动质量",
+    "authority": "垂直度",
+    "trust": "可信度",
+    "fit": "匹配度"
+  },
+  "descriptions": {
+    "reach": "有效触达 = 粉丝 × 曝光率（实测优先），按对数刻度映射",
+    "engagement": "互动率、曝光/粉丝比、回复/点赞比、互动集中度、软广比例",
+    "authority": "前两大话题占比（内容集中度）× 赛道价值",
+    "trust": "疑似机器人粉丝、软广过多、未披露的链上收款记录",
+    "fit": "与活动需求的话题相似度（80%）+ 语言匹配（20%）"
+  },
+  "default_view_rate": 0.12,
+  "reach_log_range": [500, 500000],
+  "niche_norm_range": [0.8, 1.4],
+  "grades": [
+    {"min": 85, "grade": "S"},
+    {"min": 70, "grade": "A"},
+    {"min": 55, "grade": "B"},
+    {"min": 40, "grade": "C"},
+    {"min": 0, "grade": "D"}
+  ]
+}

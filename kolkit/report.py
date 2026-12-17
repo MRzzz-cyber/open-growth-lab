@@ -9,6 +9,7 @@ Verdicts:
 from .collab import archetype_of, collab_matrix
 from .disclosure import disclosure_summary
 from .match import cosine
+from .weight import kol_weight
 
 VERDICT_LABELS = {
     "go": "✅ 合作",
@@ -16,6 +17,8 @@ VERDICT_LABELS = {
     "affiliate_only": "🟠 只给返佣，不给现金",
     "skip": "⛔ 跳过",
 }
+WEIGHT_LABELS = {"reach": "影响力", "engagement": "互动质量", "authority": "垂直度",
+                 "trust": "可信度", "fit": "匹配度"}
 
 
 def pick_platform(kol, brief, pcfg):
@@ -81,7 +84,7 @@ def _top_pick(arch, matrix, brief, ccfg):
     return yes[0] if yes else None
 
 
-def analyze(kol, brief, pcfg, ccfg, funnel):
+def analyze(kol, brief, pcfg, ccfg, funnel, wcfg=None):
     platform = pick_platform(kol, brief, pcfg)
     if platform is None:
         return {"id": kol.get("id"), "verdict": "skip", "reasons": ["没有可评估的平台"]}
@@ -182,6 +185,7 @@ def analyze(kol, brief, pcfg, ccfg, funnel):
         "target_price_usd": target_price,
         "roi": roi if verdict != "skip" else None,
         "matrix": matrix,
+        "weight": kol_weight(kol, platform, wcfg, pcfg, brief) if wcfg else None,
     }
 
 
@@ -194,6 +198,9 @@ def render_md(r, brief=None):
     if brief and brief.get("name"):
         L += [f"> Brief：{brief['name']}", ""]
     L += [f"## 结论：{r['verdict_label']}", ""]
+    if r.get("weight"):
+        w = r["weight"]
+        L += [f"**KOL 权重**：{w['score']} / 100（{w['grade']} 级，数据完整度 {w['coverage']:.0%}）", ""]
     for reason in r.get("reasons", []):
         L.append(f"- {reason}")
     if r.get("quote"):
@@ -218,6 +225,11 @@ def render_md(r, brief=None):
     flags = r.get("quality_flags", []) + r.get("disclosure_flags", [])
     if flags:
         L += ["", "**风险提示**："] + [f"- {f}" for f in flags]
+    if r.get("weight"):
+        w = r["weight"]
+        L += ["", "## 权重拆解", "", "| 维度 | 分数 |", "|---|---|"]
+        for k, v in w["dims"].items():
+            L.append(f"| {WEIGHT_LABELS.get(k, k)} | {v if v is not None else '—（缺数据）'} |")
     if r.get("roi"):
         roi, a = r["roi"], r["roi"]["assumptions"]
         L += ["", "## ROI 估算（基于假设，仅供参考）", "",

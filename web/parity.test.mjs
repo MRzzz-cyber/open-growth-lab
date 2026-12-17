@@ -1,0 +1,105 @@
+// Parity + smoke tests for the web app.
+//   python -m kolkit build-web --out _site && node web/parity.test.mjs _site
+// Compares web/kolkit.js against values precomputed by the Python package, then smoke-tests
+// model.js / render.js so a broken page fails CI instead of production.
+import { readFileSync } from "node:fs";
+import * as K from "./kolkit.js";
+import * as M from "./model.js";
+import * as R from "./render.js";
+
+const site = process.argv[2] || "_site";
+const read = (p) => JSON.parse(readFileSync(p, "utf8"));
+const cfgs = Object.fromEntries(["taxonomy", "pricing", "collab_types", "funnel", "weight"]
+  .map((n) => [n, read(`${site}/config/${n}.json`)]));
+const kols = read(`${site}/data/kols.json`);
+const fixture = read(`${site}/data/parity.json`);
+const ctx = { tax: new K.Taxonomy(cfgs.taxonomy), pricing: cfgs.pricing, collab: cfgs.collab_types,
+  funnel: cfgs.funnel, weight: cfgs.weight };
+
+let failures = 0, checks = 0;
+function check(cond, msg) { checks++; if (!cond) { failures++; console.error("FAIL", msg); } }
+const near = (a, b, tol, msg) => check(a === b || (a !== null && b !== null && Math.abs(a - b) <= tol),
+  `${msg}: js=${a} py=${b}`);
+
+// ---------------------------------------------------------------- weight & pricing parity
+for (const kol of kols) {
+  for (const [p, py] of Object.entries(kol._computed)) {
+    const w = K.kolWeight(kol, p, ctx.weight, ctx.pricing);
+    near(w.score, py.weight.score, 0.15, `${kol.id}/${p} weight`);
+    check(w.grade === py.weight.grade, `${kol.id}/${p} grade ${w.grade} vs ${py.weight.grade}`);
+    for (const d of Object.keys(py.weight.dims)) near(w.dims[d], py.weight.dims[d], 0.15, `${kol.id}/${p} dim ${d}`);
+    near(w.coverage, py.weight.coverage, 0.005, `${kol.id}/${p} coverage`);
+    const fq = py.first_format_quote;
+    const q = K.estimatePrice(kol, p, fq.format, ctx.pricing);
+    for (const k of ["low", "mid", "high"]) near(q[k], fq[k], 10, `${kol.id}/${p} ${fq.format} ${k}`);
+    check(q.confidence === fq.confidence, `${kol.id}/${p} confidence`);
+    const cq = py.default_collab_quote;
+    const c = K.priceCollab(kol, p, cq.collab, ctx.collab, ctx.pricing);
+    for (const k of ["low", "mid", "high"]) near(c[k], cq[k], 10, `${kol.id}/${p} collab ${cq.collab} ${k}`);
+    check(c.recommended === cq.recommended, `${kol.id}/${p} collab recommendation`);
+  }
+}
+
+// ---------------------------------------------------------------- classify / quality parity
+const posts = readFileSync(fixture.posts_file, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l));
+const prof = K.profilePosts(posts, ctx.tax, fixture.followers);
+for (const [t, v] of Object.entries(fixture.profile.topics)) near(prof.topics[t] ?? null, v, 0.001, `topic ${t}`);
+check(prof.archetype === fixture.profile.archetype, `archetype ${prof.archetype} vs ${fixture.profile.archetype}`);
+check(JSON.stringify(prof.keywords) === JSON.stringify(fixture.profile.keywords), `keywords ${prof.keywords} vs ${fixture.profile.keywords}`);
+for (const [k, v] of Object.entries(fixture.profile.style)) near(prof.style[k], v, 0.001, `style ${k}`);
+const metrics = K.engagementMetrics(posts, fixture.followers);
+for (const [k, v] of Object.entries(fixture.metrics)) near(metrics[k], v, Math.max(1e-4, Math.abs(v) * 1e-3), `metric ${k}`);
+const [qs, qflags] = K.qualityScore(metrics, ctx.pricing.benchmarks.x);
+near(qs, fixture.quality.score, 0.15, "quality score");
+check(qflags.length === fixture.quality.flags.length, "quality flags count");
+
+// ---------------------------------------------------------------- analyze parity
+for (const kol of kols) {
+  const py = fixture.reports[kol.id];
+  const r = K.analyze(kol, fixture.brief, ctx.pricing, ctx.collab, ctx.funnel, ctx.weight);
+  check(r.verdict === py.verdict, `${kol.id} verdict ${r.verdict} vs ${py.verdict}`);
+  check((r.top_pick ?? null) === py.top_pick, `${kol.id} top_pick ${r.top_pick} vs ${py.top_pick}`);
+  near(r.quote?.mid ?? null, py.quote_mid, 10, `${kol.id} quote mid`);
+  near(r.target_price_usd, py.target_price_usd, 10, `${kol.id} target price`);
+  near(r.roi?.roi ?? null, py.roi, 0.011, `${kol.id} roi`);
+  near(r.weight.score, py.weight.score, 0.15, `${kol.id} weight (with brief)`);
+}
+
+// ---------------------------------------------------------------- web model & render smoke tests
+const rows = M.libraryRows(kols, ctx);
+check(rows.length >= kols.length, "library rows");
+const zh = M.filterRows(rows, { q: "空投" }, ctx.tax);
+check(zh.length && zh[0].kol.id === "example-zh-airdrop-educator", "library search 空投");
+check(M.filterRows(rows, { clean: true }, ctx.tax).every((r) => !r.undisclosed), "library clean filter");
+check(R.renderLibraryRows(rows, ctx.tax).includes("data-eval"), "library render");
+
+const input = { ...M.emptyInput(), handle: "@new_kol", followers: 50000, languages: ["zh"],
+  views: 9000, likes: 300, replies: 40, reposts: 50, sponsored: 10,
+  posts: "新测试网空投教程，记得交互拿积分\n钱包账户抽象体验 thread 🧵", brief: { ...M.emptyInput().brief, topics: ["airdrop"], budget: 1500 } };
+const kol = M.buildKol(input, null, ctx);
+check(kol.id === "new-kol" && kol.platforms.x.followers === 50000, "buildKol basics");
+check(kol.quality.x && kol.quality.x.score > 0, "buildKol quality");
+check(kol.topics.airdrop > 0, "buildKol topics from posts");
+const { report, quotes } = M.evaluate(kol, "x", M.briefFromInput(input.brief), ctx);
+check(report.weight && report.weight.dims.fit !== null, "evaluate weight with fit");
+check(quotes.length === Object.keys(ctx.pricing.platforms.x.formats).length, "evaluate quotes");
+const html = R.renderResult({ report, kol, quotes, tax: ctx.tax, wcfg: ctx.weight });
+check(html.includes("KOL 权重") && html.includes("全部合作方式") && !html.includes("undefined"), "render result");
+
+const bare = M.buildKol({ ...M.emptyInput(), followers: 3000 }, null, ctx);
+const bareEval = M.evaluate(bare, "x", {}, ctx);
+check(bareEval.report.weight.coverage < 1, "missing dims lower coverage");
+check(!R.renderResult({ ...bareEval, kol: bare, tax: ctx.tax, wcfg: ctx.weight }).includes("undefined"), "render bare");
+
+const base = kols.find((k) => k.id === "example-defi-researcher");
+const edited = M.buildKol({ ...M.kolToInput(base, "x"), bot: 50 }, base, ctx);
+check(edited.reported_rates.length === base.reported_rates.length, "buildKol keeps base reported_rates");
+check(edited.metrics.x.bot_suspect_ratio === 0.5, "buildKol override bot");
+
+const st = { input, base: null, dirty: true };
+check(JSON.stringify(M.decodeState(M.encodeState(st))) === JSON.stringify(st), "share state round-trip (unicode)");
+check(R.esc('<a href="x">') === "&lt;a href=&quot;x&quot;&gt;", "html escape");
+check(!R.renderRateCard("x", K.rateCardRows(ctx.pricing, "x"), K.TIERS, ctx.collab, ctx.pricing, ctx.tax).includes("undefined"), "render rate card");
+
+console.log(`${checks - failures}/${checks} checks passed`);
+process.exit(failures ? 1 : 0);

@@ -8,8 +8,15 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
       - run: python -m kolkit validate
       - run: python -m unittest discover -s tests -v
+      - name: web parity & smoke tests (JS port must match Python)
+        run: |
+          python -m kolkit build-web --out _site
+          node web/parity.test.mjs _site
       - name: generated tables are up to date
         run: |
           python -m kolkit export

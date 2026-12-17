@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>KOL 权重识别 · Open Growth Lab</title>
+  <meta name="description" content="开源的 Web3 KOL 权重识别、报价与合作建议工具。所有计算在浏览器本地完成。">
+  <link rel="stylesheet" href="style.css">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧪</text></svg>">
+</head>
+<body>
+<header class="top">
+  <div class="brand">🧪 <b>Open Growth Lab</b> <span class="muted">KOL 权重识别</span></div>
+  <nav>
+    <a href="#/evaluate" data-tab="evaluate">权重评估</a>
+    <a href="#/library" data-tab="library">KOL 库</a>
+    <a href="#/ratecard" data-tab="ratecard">报价参考</a>
+    <a href="#/about" data-tab="about">方法说明</a>
+    <a class="gh" href="https://github.com/MRzzz-cyber/open-growth-lab" target="_blank" rel="noopener">GitHub ↗</a>
+  </nav>
+</header>
+
+<main>
+  <div id="loading" class="card center">加载配置中…</div>
+  <div id="error" class="card error" hidden></div>
+
+  <!-- ============================== evaluate -->
+  <section id="tab-evaluate" class="tab" hidden>
+    <div class="layout">
+      <form id="form" class="card form" autocomplete="off" onsubmit="return false">
+        <div class="row">
+          <label>从 KOL 库载入
+            <select id="f-load"><option value="">— 新建 / 手动填写 —</option></select>
+          </label>
+        </div>
+
+        <h3>账号</h3>
+        <div class="row two">
+          <label>平台 <select id="f-platform"></select></label>
+          <label>账号 <input id="f-handle" placeholder="@handle"></label>
+        </div>
+        <div class="row two">
+          <label>粉丝数 * <input id="f-followers" type="number" min="0" placeholder="例如 85000"></label>
+          <label>类型
+            <select id="f-archetype"><option value="auto">自动识别</option></select>
+          </label>
+        </div>
+        <div class="row"><span class="lbl">语言</span><div id="f-languages" class="chips"></div></div>
+
+        <h3>互动数据 <em class="muted">（可选，单条帖子平均值）</em></h3>
+        <div class="row four">
+          <label>曝光 <input id="f-views" type="number" min="0"></label>
+          <label>点赞 <input id="f-likes" type="number" min="0"></label>
+          <label>回复 <input id="f-replies" type="number" min="0"></label>
+          <label>转发 <input id="f-reposts" type="number" min="0"></label>
+        </div>
+        <div class="row two">
+          <label>软广占比 % <input id="f-sponsored" type="number" min="0" max="100"></label>
+          <label>疑似机器人粉丝 % <input id="f-bot" type="number" min="0" max="100"></label>
+        </div>
+
+        <h3>最近的内容 <em class="muted">（可选，用于识别话题和类型）</em></h3>
+        <label class="row">
+          <textarea id="f-posts" rows="6" placeholder="每行一条推文文本。&#10;也可以粘贴 JSONL：{&quot;text&quot;: &quot;...&quot;, &quot;likes&quot;: 120, &quot;replies&quot;: 9, &quot;reposts&quot;: 15, &quot;views&quot;: 8000}&#10;包含互动数字时会自动计算互动指标（优先于上面的平均值）。"></textarea>
+        </label>
+        <div class="row"><span class="lbl">没有内容时手动选话题</span><div id="f-topics" class="chips"></div></div>
+        <div class="row two">
+          <label class="check"><input id="f-toolbuilder" type="checkbox"> 工具开发者（开源 / 发布工具）</label>
+        </div>
+
+        <h3>链上收款记录 <em class="muted">（需有公开来源）</em></h3>
+        <div class="row two">
+          <label>已证实的未披露收款 <input id="f-confirmed" type="number" min="0" value="0"></label>
+          <label>被指称的未披露收款 <input id="f-alleged" type="number" min="0" value="0"></label>
+        </div>
+
+        <details id="brief" open>
+          <summary><h3>活动需求（Brief）</h3></summary>
+          <div class="row"><span class="lbl">目标话题（影响“匹配度”）</span><div id="b-topics" class="chips"></div></div>
+          <div class="row"><span class="lbl">目标语言</span><div id="b-languages" class="chips"></div></div>
+          <div class="row two">
+            <label>单 KOL 预算 $ <input id="b-budget" type="number" min="0" placeholder="例如 2500"></label>
+            <label>偏好合作方式 <select id="b-preferred"><option value="">按类型默认</option></select></label>
+          </div>
+          <div class="row two">
+            <label>产品 LTV $ <input id="b-ltv" type="number" min="0" placeholder="默认 20"></label>
+            <label>激活率 % <input id="b-activation" type="number" min="0" max="100" placeholder="默认 15"></label>
+          </div>
+          <div class="row two">
+            <label>粉丝下限 <input id="b-minfollowers" type="number" min="0"></label>
+            <label>质量分下限 <input id="b-minquality" type="number" min="0" max="100"></label>
+          </div>
+          <div class="row"><span class="lbl">排除类型</span><div id="b-exclude" class="chips"></div></div>
+        </details>
+
+        <div class="row actions">
+          <button type="button" id="btn-reset" class="btn ghost">清空</button>
+          <button type="button" id="btn-share" class="btn ghost">复制分享链接</button>
+          <button type="button" id="btn-download" class="btn">下载 KOL JSON</button>
+        </div>
+        <p class="muted small">所有计算都在你的浏览器里完成，不会上传任何数据。下载的 JSON 可以直接作为 <code>data/kols/</code> 的 PR 提交到仓库。</p>
+      </form>
+
+      <div id="result" class="result">
+        <div class="card empty center">
+          <h3>输入粉丝数即可开始</h3>
+          <p class="muted">也可以从左上角「从 KOL 库载入」选择一个示例。</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================== library -->
+  <section id="tab-library" class="tab" hidden>
+    <div class="card filters">
+      <input id="l-q" placeholder="搜索：名称 / handle / 话题 / 关键词 / 代币，如 “defi 研究”“空投”">
+      <select id="l-platform"><option value="">全部平台</option></select>
+      <select id="l-lang"><option value="">全部语言</option></select>
+      <select id="l-archetype"><option value="">全部类型</option></select>
+      <select id="l-grade">
+        <option value="">全部评级</option><option value="85">S</option><option value="70">A 及以上</option>
+        <option value="55">B 及以上</option><option value="40">C 及以上</option>
+      </select>
+      <label class="check"><input id="l-clean" type="checkbox"> 排除未披露收款</label>
+    </div>
+    <div class="card table-wrap">
+      <table class="library">
+        <thead><tr><th>权重</th><th>KOL</th><th>粉丝</th><th>类型</th><th>主要话题</th><th>质量</th><th>默认合作</th><th>风险</th><th></th></tr></thead>
+        <tbody id="l-rows"></tbody>
+      </table>
+      <p class="muted small">当前数据库中的 KOL 都是虚构示例。欢迎按 <a href="https://github.com/MRzzz-cyber/open-growth-lab/blob/main/CONTRIBUTING.md" target="_blank" rel="noopener">贡献指南</a> 提交真实的公开数据。</p>
+    </div>
+  </section>
+
+  <!-- ============================== rate card -->
+  <section id="tab-ratecard" class="tab" hidden>
+    <div class="card filters"><label>平台 <select id="r-platform"></select></label></div>
+    <div id="r-body"></div>
+  </section>
+
+  <!-- ============================== about -->
+  <section id="tab-about" class="tab" hidden>
+    <div class="card prose">
+      <h2>KOL 权重是怎么算的</h2>
+      <p>权重 = 五个维度（0–100）的加权平均。缺数据的维度会被剔除，剩余维度按比例重新分配权重，并显示“数据完整度”。</p>
+      <div id="a-dims"></div>
+      <h3>评级</h3>
+      <p id="a-grades"></p>
+      <h3>结论</h3>
+      <ul>
+        <li><b>✅ 合作</b>：符合需求、在预算内、ROI 估算 ≥ 0</li>
+        <li><b>🟡 可以谈</b>：超预算或 ROI &lt; 0，给出还价目标和更便宜的替代方案</li>
+        <li><b>🟠 只给返佣</b>：质量偏低、没有互动数据，或被指称收钱未披露</li>
+        <li><b>⛔ 跳过</b>：被排除、低于门槛、话题不匹配、质量分 &lt; 35，或有已证实的未披露收款</li>
+      </ul>
+      <h3>注意</h3>
+      <ul>
+        <li>报价、转化率等参数目前是<b>占位假设</b>，需要用真实成交价和复盘数据校准。</li>
+        <li>质量分和风险提示只是尽调参考，不能作为公开指控的依据。见 <a href="https://github.com/MRzzz-cyber/open-growth-lab/blob/main/ETHICS.md" target="_blank" rel="noopener">ETHICS.md</a>。</li>
+        <li>网页与命令行工具 <code>kolkit</code> 使用同一套配置文件，CI 会检查两边的计算结果一致。</li>
+      </ul>
+    </div>
+  </section>
+</main>
+
+<footer class="muted center small">
+  Open Growth Lab · MIT · <a href="https://github.com/MRzzz-cyber/open-growth-lab" target="_blank" rel="noopener">源码与数据</a>
+</footer>
+<script type="module" src="app.js"></script>
+</body>
+</html>

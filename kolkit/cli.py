@@ -6,9 +6,9 @@ from pathlib import Path
 from .classify import ARCHETYPES, profile_posts
 from .collab import price_collab
 from .disclosure import validate_onchain
-from .export import kol_index_rows, rate_card_md, write_index_csv
+from .export import build_web, kol_index_rows, rate_card_md, write_index_csv
 from .io import (CONFIG_DIR, ROOT, load_collab, load_funnel, load_json, load_jsonl, load_kols,
-                 load_pricing, save_json)
+                 load_pricing, load_weight, save_json)
 from .match import match
 from .pricing import estimate_price
 from .quality import engagement_metrics, quality_score
@@ -68,7 +68,7 @@ def cmd_price(a):
 def cmd_analyze(a):
     cfg, ccfg, funnel = load_pricing(a.pricing), load_collab(a.collab_cfg), load_funnel(a.funnel)
     brief = load_json(a.brief) if a.brief else {}
-    report = analyze(load_json(a.kol), brief, cfg, ccfg, funnel)
+    report = analyze(load_json(a.kol), brief, cfg, ccfg, funnel, load_weight(a.weight))
     if a.json:
         _print(report)
         return
@@ -83,7 +83,7 @@ def cmd_analyze(a):
 
 def cmd_match(a):
     cfg = load_pricing(a.pricing)
-    ctx = {"collab": load_collab(a.collab_cfg), "funnel": load_funnel(a.funnel)}
+    ctx = {"collab": load_collab(a.collab_cfg), "funnel": load_funnel(a.funnel), "weight": load_weight(a.weight)}
     res = match(load_json(a.brief), load_kols(a.kols), cfg, top=a.top, ctx=ctx)
     if a.json:
         _print(res)
@@ -133,11 +133,18 @@ def cmd_export(a):
     ccfg = load_collab(a.collab_cfg)
     out = ROOT / "docs"
     out.mkdir(exist_ok=True)
-    rows = kol_index_rows(load_kols(a.kols), tax, cfg, ccfg)
+    rows = kol_index_rows(load_kols(a.kols), tax, cfg, ccfg, load_weight(a.weight))
     write_index_csv(rows, out / "kol_index.csv")
     with open(out / "RATE_CARD.md", "w", encoding="utf-8", newline="\n") as f:
         f.write(rate_card_md(cfg, tax, ccfg))
     print(f"[ok] docs/kol_index.csv ({len(rows)} rows), docs/RATE_CARD.md")
+
+
+def cmd_build_web(a):
+    cfg, ccfg, wcfg = load_pricing(a.pricing), load_collab(a.collab_cfg), load_weight(a.weight)
+    out = build_web(load_kols(a.kols), cfg, ccfg, wcfg, a.out,
+                    tax=Taxonomy.load(a.taxonomy), funnel=load_funnel(a.funnel))
+    print(f"[ok] static site written to {out}  (preview: python -m http.server -d {a.out} 8000)")
 
 
 def cmd_validate(a):
@@ -178,6 +185,7 @@ def main(argv=None):
     p.add_argument("--pricing", default=str(CONFIG_DIR / "pricing.json"))
     p.add_argument("--collab-cfg", default=str(CONFIG_DIR / "collab_types.json"))
     p.add_argument("--funnel", default=str(CONFIG_DIR / "funnel.json"))
+    p.add_argument("--weight", default=str(CONFIG_DIR / "weight.json"))
     sub = p.add_subparsers(dest="cmd", required=True)
 
     s = sub.add_parser("profile", help="build topic/style/quality profile from posts.jsonl")
@@ -226,6 +234,11 @@ def main(argv=None):
     s = sub.add_parser("export", help="regenerate docs/kol_index.csv and docs/RATE_CARD.md")
     s.add_argument("--kols", default=None)
     s.set_defaults(func=cmd_export)
+
+    s = sub.add_parser("build-web", help="build the static web app (GitHub Pages) into --out")
+    s.add_argument("--kols", default=None)
+    s.add_argument("--out", default="_site")
+    s.set_defaults(func=cmd_build_web)
 
     s = sub.add_parser("validate", help="lint KOL data files")
     s.add_argument("--kols", default=None)

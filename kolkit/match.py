@@ -92,9 +92,10 @@ def match(brief, kols, cfg, top=10, ctx=None):
                 "quote": best_quote,
         }
         if ctx:
-            rep = analyze(k, brief, cfg, ctx["collab"], ctx["funnel"])
+            rep = analyze(k, brief, cfg, ctx["collab"], ctx["funnel"], ctx.get("weight"))
             row.update(verdict=rep["verdict"], top_pick=rep.get("top_pick"),
-                       top_pick_quote=rep.get("quote"), reasons=rep.get("reasons", []))
+                       top_pick_quote=rep.get("quote"), reasons=rep.get("reasons", []),
+                       weight=rep.get("weight"))
         results.append(row)
     results.sort(key=lambda r: r["score"], reverse=True)
     return results[:top]

@@ -4,13 +4,15 @@ from kolkit.classify import ARCHETYPES, infer_archetype, profile_posts
 from kolkit.collab import collab_matrix, price_collab
 from kolkit.disclosure import disclosure_summary, trust_multiplier, validate_onchain
 from kolkit.export import kol_index_rows, rate_card_md
-from kolkit.io import ROOT, load_collab, load_funnel, load_json, load_jsonl, load_kols, load_pricing
+from kolkit.io import (ROOT, load_collab, load_funnel, load_json, load_jsonl, load_kols, load_pricing,
+                       load_weight)
 from kolkit.match import cosine, match
 from kolkit.pricing import estimate_price
 from kolkit.quality import engagement_metrics, quality_score
 from kolkit.report import analyze, render_md
 from kolkit.search import search
 from kolkit.taxonomy import Taxonomy
+from kolkit.weight import kol_weight
 
 
 class KolkitTest(unittest.TestCase):
@@ -20,6 +22,7 @@ class KolkitTest(unittest.TestCase):
         cls.cfg = load_pricing()
         cls.ccfg = load_collab()
         cls.funnel = load_funnel()
+        cls.wcfg = load_weight()
         cls.kols = load_kols()
         cls.posts = load_jsonl(ROOT / "examples/posts/example-defi-researcher.jsonl")
         cls.brief = load_json(ROOT / "examples/briefs/l2-mainnet-launch.json")
@@ -151,12 +154,32 @@ class KolkitTest(unittest.TestCase):
         self.assertGreaterEqual(len(validate_onchain(bad)), 3)
 
     def test_export(self):
-        rows = kol_index_rows(self.kols, self.tax, self.cfg, self.ccfg)
+        rows = kol_index_rows(self.kols, self.tax, self.cfg, self.ccfg, self.wcfg)
         self.assertEqual(len(rows), 6)  # one row per KOL x platform
         self.assertTrue(all(r["default_collab"] for r in rows))
+        self.assertTrue(all(r["weight_grade"] in "SABCD" for r in rows))
         md = rate_card_md(self.cfg, self.tax, self.ccfg)
         self.assertIn("| thread |", md)
         self.assertIn("合作方式 × KOL 类型", md)
+
+    def test_weight(self):
+        good = kol_weight(self._kol("example-defi-researcher"), "x", self.wcfg, self.cfg)
+        bad = kol_weight(self._kol("example-meme-degen"), "x", self.wcfg, self.cfg)
+        self.assertGreater(good["score"], bad["score"])
+        self.assertTrue(0 <= bad["score"] <= good["score"] <= 100)
+        self.assertIsNone(good["dims"]["fit"])  # no brief -> fit dropped
+        self.assertLess(good["coverage"], 1)
+        with_brief = kol_weight(self._kol("example-defi-researcher"), "x", self.wcfg, self.cfg, self.brief)
+        self.assertIsNotNone(with_brief["dims"]["fit"])
+        self.assertEqual(with_brief["coverage"], 1.0)
+        # missing engagement data is dropped, not treated as zero
+        bare = {"id": "b", "platforms": {"x": {"followers": 5000}}, "languages": ["en"]}
+        w = kol_weight(bare, "x", self.wcfg, self.cfg)
+        self.assertIsNone(w["dims"]["engagement"])
+        self.assertIsNone(w["dims"]["authority"])
+        # more followers -> more reach
+        big = dict(bare, platforms={"x": {"followers": 500000}})
+        self.assertGreater(kol_weight(big, "x", self.wcfg, self.cfg)["dims"]["reach"], w["dims"]["reach"])
 
 
 if __name__ == "__main__":

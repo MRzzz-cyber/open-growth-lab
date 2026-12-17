@@ -1,9 +1,14 @@
-"""Generate shareable reference tables: KOL index (CSV) and rate card (Markdown)."""
+"""Generate shareable reference tables (KOL index CSV, rate card Markdown) and the web bundle."""
 import csv
+import json
+import shutil
+from pathlib import Path
 
 from .collab import archetype_of, price_collab
 from .disclosure import disclosure_summary
+from .io import CONFIG_DIR, ROOT
 from .pricing import estimate_price
+from .weight import kol_weight
 
 TIERS = [  # (label, representative follower count)
     ("Nano <10k", 5_000),
@@ -14,7 +19,8 @@ TIERS = [  # (label, representative follower count)
 ]
 
 INDEX_COLUMNS = [
-    "id", "name", "platform", "handle", "followers", "languages", "regions", "archetype",
+    "id", "name", "platform", "handle", "followers", "weight_score", "weight_grade",
+    "languages", "regions", "archetype",
     "top_topics", "keywords", "quality", "red_flags", "main_format", "price_low_usd",
     "price_mid_usd", "price_high_usd", "price_confidence", "reported_deals",
     "default_collab", "default_collab_mid_usd",
@@ -28,7 +34,7 @@ def _main_format(platform, cfg):
     return prefs.get(platform) if prefs.get(platform) in fmts else next(iter(fmts))
 
 
-def kol_index_rows(kols, tax, cfg, ccfg):
+def kol_index_rows(kols, tax, cfg, ccfg, wcfg):
     rows = []
     for k in kols:
         disc = disclosure_summary(k)
@@ -48,12 +54,15 @@ def kol_index_rows(kols, tax, cfg, ccfg):
             except ValueError:
                 cq = None
             qual = k.get("quality", {}).get(p, {})
+            wt = kol_weight(k, p, wcfg, cfg)
             rows.append({
                 "id": k.get("id"),
                 "name": k.get("display_name"),
                 "platform": p,
                 "handle": acct.get("handle", ""),
                 "followers": acct.get("followers", ""),
+                "weight_score": wt["score"],
+                "weight_grade": wt["grade"],
                 "languages": "/".join(k.get("languages", [])),
                 "regions": "/".join(k.get("regions", [])),
                 "archetype": ccfg["archetypes"][arch]["label"],
@@ -74,8 +83,78 @@ def kol_index_rows(kols, tax, cfg, ccfg):
                 "last_verified": k.get("last_verified", ""),
                 "is_example": bool(k.get("is_example")),
             })
-    rows.sort(key=lambda r: (r["platform"], -(r["followers"] or 0)))
+    rows.sort(key=lambda r: (r["platform"], -r["weight_score"]))
     return rows
+
+
+WEB_CONFIGS = ["taxonomy.json", "pricing.json", "collab_types.json", "funnel.json", "weight.json"]
+
+
+def _parity_fixture(kols, tax, cfg, ccfg, funnel, wcfg):
+    """Reference outputs from Python for web/parity.test.mjs."""
+    from .classify import profile_posts
+    from .io import load_json, load_jsonl
+    from .quality import engagement_metrics, quality_score
+    from .report import analyze
+
+    posts = load_jsonl(ROOT / "examples/posts/example-defi-researcher.jsonl")
+    metrics = engagement_metrics(posts, 85000)
+    score, flags = quality_score(metrics, cfg["benchmarks"]["x"])
+    brief = load_json(ROOT / "examples/briefs/l2-mainnet-launch.json")
+    reports = {}
+    for k in kols:
+        r = analyze(k, brief, cfg, ccfg, funnel, wcfg)
+        reports[k["id"]] = {
+            "platform": r.get("platform"), "verdict": r["verdict"], "top_pick": r.get("top_pick"),
+            "quote_mid": (r.get("quote") or {}).get("mid"), "target_price_usd": r.get("target_price_usd"),
+            "roi": (r.get("roi") or {}).get("roi"), "weight": r.get("weight"),
+        }
+    return {
+        "posts_file": "examples/posts/example-defi-researcher.jsonl",
+        "followers": 85000,
+        "profile": profile_posts(posts, tax, 85000),
+        "metrics": metrics,
+        "quality": {"score": score, "flags": flags},
+        "brief": brief,
+        "reports": reports,
+    }
+
+
+def build_web(kols, cfg, ccfg, wcfg, out_dir, tax=None, funnel=None):
+    """Static site bundle: web/ + config/*.json + data/kols.json (with precomputed values
+    that the JS parity test compares against)."""
+    out = Path(out_dir)
+    if out.exists():
+        shutil.rmtree(out)
+    shutil.copytree(ROOT / "web", out, ignore=shutil.ignore_patterns("*.test.mjs"))
+    (out / "config").mkdir()
+    for name in WEB_CONFIGS:
+        shutil.copy(CONFIG_DIR / name, out / "config" / name)
+    bundle = []
+    for k in kols:
+        k = {key: v for key, v in k.items() if not key.startswith("_")}
+        computed = {}
+        arch = archetype_of(k, ccfg)
+        for p in k.get("platforms", {}):
+            if p not in cfg["platforms"]:
+                continue
+            fmts = list(cfg["platforms"][p]["formats"])
+            computed[p] = {
+                "weight": kol_weight(k, p, wcfg, cfg),
+                "first_format_quote": estimate_price(k, p, fmts[0], cfg),
+                "default_collab_quote": price_collab(k, p, ccfg["archetypes"][arch]["default_pick"], ccfg, cfg),
+            }
+        k["_computed"] = computed
+        bundle.append(k)
+    (out / "data").mkdir()
+    with open(out / "data" / "kols.json", "w", encoding="utf-8", newline="\n") as f:
+        json.dump(bundle, f, ensure_ascii=False, indent=1)
+    if tax is not None and funnel is not None:
+        clean = [{key: v for key, v in k.items() if not key.startswith("_")} for k in kols]
+        with open(out / "data" / "parity.json", "w", encoding="utf-8", newline="\n") as f:
+            json.dump(_parity_fixture(clean, tax, cfg, ccfg, funnel, wcfg), f, ensure_ascii=False, indent=1)
+    (out / ".nojekyll").write_text("")
+    return out
 
 
 def write_index_csv(rows, path):

@@ -47,3 +47,7 @@ def load_collab(path=None):
 
 def load_funnel(path=None):
     return load_json(path or CONFIG_DIR / "funnel.json")
+
+
+def load_weight(path=None):
+    return load_json(path or CONFIG_DIR / "weight.json")
