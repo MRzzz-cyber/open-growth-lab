@@ -1,0 +1,31 @@
+{
+  "id": "example-meme-degen",
+  "display_name": "Example Meme Caller (fictional)",
+  "is_example": true,
+  "platforms": {
+    "x": {"handle": "@example_degen", "followers": 210000},
+    "telegram": {"handle": "t.me/example_calls", "followers": 60000}
+  },
+  "languages": ["en"],
+  "regions": ["global"],
+  "archetype": "degen / call-caller",
+  "topics": {"memecoin": 0.6, "trading_ta": 0.3, "ai_agents": 0.1},
+  "keywords": ["meme", "degen", "100x", "pump.fun", "long", "lfg"],
+  "cashtags": ["$PEPE", "$WIF"],
+  "tags": ["solana", "calls"],
+  "metrics": {
+    "x": {"engagement_rate": 0.003, "median_views": 12000, "view_rate": 0.057, "reply_ratio": 0.02, "sponsored_ratio": 0.55, "bot_suspect_ratio": 0.3, "updated_at": "2026-12-01"}
+  },
+  "quality": {"x": {"score": 31.0, "flags": ["互动率显著低于基准", "点赞多但回复极少", "软广/合作帖占比过高", "可疑机器人粉丝比例 30%"]}},
+  "reported_rates": [],
+  "onchain": {
+    "public_wallets": [
+      {"chain": "solana", "address": "ExampLeWa11et1111111111111111111111111111111", "attribution_source": "https://example.com/fictional-self-disclosure"}
+    ],
+    "paid_promotion_records": [
+      {"date": "2026-10", "token": "$EXAMPLE", "payer_label": "fictional-cluster-A", "amount_usd": 4000, "disclosed": false, "status": "alleged", "source_url": "https://example.com/fictional-investigation"}
+    ]
+  },
+  "reviews": [],
+  "last_verified": "2026-12-01"
+}

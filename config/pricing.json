@@ -1,0 +1,82 @@
+{
+  "version": "0.1.0",
+  "disclaimer": "ALL NUMBERS ARE PLACEHOLDERS for bootstrapping. Calibrate with anonymised deal data (see CONTRIBUTING.md#报价数据). Unit: USD per 1,000 followers/subscribers, [low, high].",
+  "platforms": {
+    "x": {
+      "min_price_usd": 150,
+      "formats": {
+        "post": [8, 20],
+        "thread": [15, 35],
+        "quote_repost": [4, 10],
+        "space_host": [20, 45],
+        "pinned_7d": [20, 50]
+      }
+    },
+    "telegram": {
+      "min_price_usd": 80,
+      "formats": {
+        "post": [6, 15],
+        "pinned_24h": [10, 25],
+        "ama": [12, 30]
+      }
+    },
+    "youtube": {
+      "min_price_usd": 300,
+      "formats": {
+        "integration": [20, 50],
+        "dedicated_video": [50, 120],
+        "short": [8, 20]
+      }
+    },
+    "binance_square": {
+      "min_price_usd": 80,
+      "formats": {
+        "post": [4, 12],
+        "article": [8, 20]
+      }
+    },
+    "discord": {
+      "min_price_usd": 100,
+      "formats": {
+        "announcement": [5, 15],
+        "ama": [10, 25]
+      }
+    }
+  },
+  "niche_multipliers": {
+    "defi": 1.25,
+    "infra_l1_l2": 1.2,
+    "zk": 1.35,
+    "ai_agents": 1.2,
+    "research": 1.3,
+    "dev_tooling": 1.4,
+    "rwa": 1.25,
+    "security": 1.15,
+    "wallet_ux": 1.1,
+    "macro_regulation": 1.05,
+    "trading_ta": 1.0,
+    "socialfi": 1.0,
+    "depin": 1.1,
+    "nft_gaming": 0.9,
+    "airdrop": 0.85,
+    "memecoin": 0.8
+  },
+  "language_multipliers": {
+    "en": 1.0,
+    "zh": 0.85,
+    "ko": 0.95,
+    "ja": 0.95,
+    "vi": 0.6,
+    "tr": 0.6,
+    "ru": 0.7,
+    "es": 0.7,
+    "id": 0.55
+  },
+  "engagement_multiplier_range": [0.5, 1.8],
+  "benchmarks": {
+    "default": {"engagement_rate": 0.008, "view_rate": 0.12, "reply_ratio": 0.08},
+    "x": {"engagement_rate": 0.008, "view_rate": 0.12, "reply_ratio": 0.08},
+    "telegram": {"engagement_rate": 0.01, "view_rate": 0.25, "reply_ratio": 0.05},
+    "youtube": {"engagement_rate": 0.03, "view_rate": 0.1, "reply_ratio": 0.05}
+  }
+}

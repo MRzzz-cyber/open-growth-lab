@@ -1,0 +1,22 @@
+{
+  "version": "0.1.0",
+  "note": "Keyword baseline. Add keywords (en/zh) via PR. Topic ids are stable API — don't rename, deprecate instead.",
+  "topics": {
+    "defi": {"label": "DeFi", "keywords": ["defi", "dex", "amm", "lending", "liquidity", "yield", "tvl", "stablecoin", "perp dex", "restaking", "lst", "lrt", "vault", "借贷", "流动性", "收益", "稳定币", "再质押"]},
+    "infra_l1_l2": {"label": "L1 / L2 / Infra", "keywords": ["layer 2", "l2", "rollup", "op stack", "arbitrum", "optimism", "base", "monad", "solana", "ethereum", "sequencer", "data availability", "da layer", "evm", "parallel evm", "公链", "二层", "扩容", "以太坊"]},
+    "zk": {"label": "ZK / Cryptography", "keywords": ["zk", "zkp", "zero knowledge", "zkvm", "snark", "stark", "prover", "fhe", "mpc", "零知识", "证明"]},
+    "ai_agents": {"label": "AI x Crypto", "keywords": ["ai agent", "agents", "agentic", "llm", "decentralized ai", "gpu", "inference", "ai16z", "x402", "智能体", "人工智能", "ai"]},
+    "memecoin": {"label": "Memecoin", "keywords": ["meme", "memecoin", "pump.fun", "degen", "ape", "1000x", "100x", "moon", "lfg", "土狗", "金狗", "meme币", "冲"]},
+    "trading_ta": {"label": "Trading / TA", "keywords": ["long", "short", "leverage", "liquidation", "chart", "support", "resistance", "breakout", "funding rate", "btc", "entry", "tp", "sl", "合约", "做多", "做空", "爆仓", "支撑", "阻力", "行情"]},
+    "airdrop": {"label": "Airdrop / Points", "keywords": ["airdrop", "points", "testnet", "farm", "farming", "eligible", "claim", "snapshot", "season 2", "retroactive", "空投", "撸毛", "积分", "测试网", "交互", "快照"]},
+    "nft_gaming": {"label": "NFT / GameFi", "keywords": ["nft", "pfp", "mint", "floor", "gamefi", "web3 game", "p2e", "ordinals", "链游", "铸造", "地板价"]},
+    "rwa": {"label": "RWA", "keywords": ["rwa", "real world asset", "tokenized", "treasury", "t-bill", "tokenization", "现实资产", "代币化", "美债"]},
+    "depin": {"label": "DePIN", "keywords": ["depin", "helium", "hotspot", "decentralized physical", "sensor", "bandwidth", "去中心化物理"]},
+    "socialfi": {"label": "SocialFi / Consumer", "keywords": ["socialfi", "farcaster", "lens", "frames", "consumer crypto", "creator", "infofi", "kaito", "yaps", "mindshare", "社交"]},
+    "security": {"label": "Security", "keywords": ["exploit", "hack", "drained", "phishing", "audit", "vulnerability", "rug", "scam", "黑客", "被盗", "钓鱼", "审计", "跑路"]},
+    "dev_tooling": {"label": "Dev / Tooling", "keywords": ["solidity", "rust", "sdk", "api", "foundry", "hardhat", "smart contract", "github", "devnet", "hackathon", "开发者", "智能合约", "黑客松"]},
+    "wallet_ux": {"label": "Wallet / UX / Payments", "keywords": ["wallet", "account abstraction", "aa", "smart account", "passkey", "payments", "paymaster", "chain abstraction", "钱包", "账户抽象", "支付"]},
+    "macro_regulation": {"label": "Macro / Regulation", "keywords": ["sec", "etf", "fed", "rate cut", "regulation", "policy", "cpi", "stablecoin bill", "监管", "美联储", "降息", "合规"]},
+    "research": {"label": "Research / Tokenomics", "keywords": ["tokenomics", "deep dive", "thesis", "research", "valuation", "fdv", "unlock", "revenue", "研报", "代币经济", "估值", "解锁", "深度"]}
+  }
+}

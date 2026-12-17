@@ -1,0 +1,14 @@
+{
+  "name": "Example: L2 主网上线 — 面向开发者与 DeFi 用户的冷启动",
+  "goal": "awareness + developer onboarding",
+  "topics": {"infra_l1_l2": 0.4, "defi": 0.3, "dev_tooling": 0.2, "research": 0.1},
+  "languages": ["en", "zh"],
+  "regions": [],
+  "platforms": ["x", "telegram"],
+  "formats": {"x": "thread", "telegram": "post"},
+  "budget_per_kol_usd": 2500,
+  "hard_budget": false,
+  "min_topic_similarity": 0.2,
+  "exclude_archetypes": ["degen / call-caller"],
+  "weights": {"topic": 0.45, "quality": 0.25, "language": 0.1, "region": 0.05, "budget": 0.15}
+}

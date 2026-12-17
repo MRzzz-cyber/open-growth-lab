@@ -1,0 +1,97 @@
+"""Build a KOL content profile (topic distribution + content style) from posts.
+
+Input posts are dicts (one per line in a .jsonl file):
+  {"text": "...", "likes": 0, "replies": 0, "reposts": 0, "quotes": 0,
+   "views": 0, "created_at": "2026-12-01", "is_thread": false, "is_sponsored": false}
+Only "text" is required.
+"""
+import math
+import re
+from collections import Counter
+
+SPONSOR_PATTERNS = re.compile(
+    r"(#ad\b|#sponsored|\bsponsored\b|#partner|\bpaid partnership\b|合作|广告|赞助|#推广)",
+    re.IGNORECASE,
+)
+EVM_ADDR = re.compile(r"\b0x[a-fA-F0-9]{40}\b")
+CASHTAG = re.compile(r"(?<![A-Za-z0-9])\$[A-Za-z][A-Za-z0-9]{1,9}\b")
+LINK = re.compile(r"https?://")
+THREAD_HINT = re.compile(r"(🧵|\b1/\d*\b|\(1/\d+\)|thread\b)", re.IGNORECASE)
+
+
+def engagements(p):
+    return sum(int(p.get(k) or 0) for k in ("likes", "replies", "reposts", "quotes"))
+
+
+def is_sponsored(p):
+    if p.get("is_sponsored") is not None:
+        return bool(p["is_sponsored"])
+    return bool(SPONSOR_PATTERNS.search(p.get("text", "")))
+
+
+def _ratio(posts, pred):
+    return round(sum(1 for p in posts if pred(p)) / len(posts), 4) if posts else 0.0
+
+
+def content_style(posts):
+    return {
+        "sponsored_ratio": _ratio(posts, is_sponsored),
+        "contract_address_ratio": _ratio(posts, lambda p: bool(EVM_ADDR.search(p.get("text", "")))),
+        "cashtag_ratio": _ratio(posts, lambda p: bool(CASHTAG.search(p.get("text", "")))),
+        "thread_ratio": _ratio(
+            posts, lambda p: bool(p.get("is_thread")) or bool(THREAD_HINT.search(p.get("text", "")))
+        ),
+        "link_ratio": _ratio(posts, lambda p: bool(LINK.search(p.get("text", "")))),
+        "avg_length": round(sum(len(p.get("text", "")) for p in posts) / len(posts), 1) if posts else 0,
+    }
+
+
+def infer_archetype(style, topics):
+    """Very rough human-readable archetype; meant as a hint, not a verdict."""
+    if style["contract_address_ratio"] > 0.15 or (
+        style["cashtag_ratio"] > 0.4 and topics.get("memecoin", 0) > 0.25
+    ):
+        return "degen / call-caller"
+    if topics.get("trading_ta", 0) > 0.35:
+        return "trader / TA"
+    if style["thread_ratio"] > 0.3 and style["avg_length"] > 180:
+        return "researcher / thread writer"
+    if topics.get("airdrop", 0) > 0.3:
+        return "airdrop hunter / tutorial"
+    if topics.get("dev_tooling", 0) > 0.3:
+        return "builder / developer advocate"
+    if style["link_ratio"] > 0.6:
+        return "news / aggregator"
+    return "generalist commentator"
+
+
+def profile_posts(posts, taxonomy):
+    weights = Counter()
+    kw_counter = Counter()
+    cashtags = Counter()
+    covered = 0
+    for p in posts:
+        text = p.get("text", "")
+        kw_counter.update(taxonomy.matched_keywords(text))
+        cashtags.update(m.upper() for m in CASHTAG.findall(text))
+        hits = taxonomy.score_text(text)
+        total = sum(hits.values())
+        if not total:
+            continue
+        covered += 1
+        # posts the audience actually engaged with say more about the KOL's real niche
+        w = 1.0 + math.log1p(engagements(p))
+        for tid, c in hits.items():
+            weights[tid] += w * c / total
+    s = sum(weights.values())
+    topics = {k: round(v / s, 4) for k, v in weights.most_common()} if s else {}
+    style = content_style(posts)
+    return {
+        "post_count": len(posts),
+        "topic_coverage": round(covered / len(posts), 4) if posts else 0.0,
+        "topics": topics,
+        "keywords": [k for k, _ in kw_counter.most_common(12)],
+        "cashtags": [k for k, _ in cashtags.most_common(8)],
+        "style": style,
+        "archetype": infer_archetype(style, topics),
+    }

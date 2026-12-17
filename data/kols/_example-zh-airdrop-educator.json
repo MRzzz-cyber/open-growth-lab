@@ -1,0 +1,23 @@
+{
+  "id": "example-zh-airdrop-educator",
+  "display_name": "示例：中文撸毛教程博主（虚构）",
+  "is_example": true,
+  "platforms": {
+    "x": {"handle": "@example_zh_airdrop", "followers": 42000},
+    "telegram": {"handle": "t.me/example_zh", "followers": 18000}
+  },
+  "languages": ["zh"],
+  "regions": ["greater_china", "sea"],
+  "archetype": "airdrop hunter / tutorial",
+  "topics": {"airdrop": 0.55, "infra_l1_l2": 0.2, "defi": 0.15, "wallet_ux": 0.1},
+  "keywords": ["空投", "撸毛", "测试网", "交互", "积分", "钱包"],
+  "tags": ["中文", "教程"],
+  "metrics": {
+    "x": {"engagement_rate": 0.011, "median_views": 9000, "view_rate": 0.21, "reply_ratio": 0.18, "sponsored_ratio": 0.35, "bot_suspect_ratio": 0.12, "updated_at": "2026-12-01"},
+    "telegram": {"engagement_rate": 0.004, "median_views": 6500, "view_rate": 0.36, "updated_at": "2026-12-01"}
+  },
+  "quality": {"x": {"score": 68.0, "flags": ["软广/合作帖占比偏高"]}},
+  "reported_rates": [],
+  "reviews": [],
+  "last_verified": "2026-12-01"
+}

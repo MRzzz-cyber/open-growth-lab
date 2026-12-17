@@ -1,0 +1,30 @@
+{
+  "id": "example-defi-researcher",
+  "display_name": "Example DeFi Researcher (fictional)",
+  "is_example": true,
+  "platforms": {
+    "x": {"handle": "@example_defi", "followers": 85000}
+  },
+  "languages": ["en"],
+  "regions": ["global", "na", "eu"],
+  "archetype": "researcher / thread writer",
+  "topics": {"defi": 0.45, "research": 0.3, "infra_l1_l2": 0.15, "rwa": 0.1},
+  "keywords": ["restaking", "lrt", "tokenomics", "lending", "stablecoin", "perp dex", "rwa", "data availability"],
+  "tags": ["research", "threads"],
+  "metrics": {
+    "x": {"engagement_rate": 0.014, "median_views": 18000, "view_rate": 0.21, "reply_ratio": 0.11, "sponsored_ratio": 0.12, "bot_suspect_ratio": 0.04, "updated_at": "2026-12-01"}
+  },
+  "quality": {"x": {"score": 82.0, "flags": []}},
+  "reported_rates": [
+    {"platform": "x", "format": "thread", "usd": 2800, "date": "2026-09", "source": "example"},
+    {"platform": "x", "format": "thread", "usd": 3200, "date": "2026-11", "source": "example"}
+  ],
+  "onchain": {
+    "public_wallets": [],
+    "paid_promotion_records": [
+      {"date": "2026-11", "token": "USDC", "payer_label": "fictional-lending-protocol", "amount_usd": 3200, "disclosed": true, "status": "self_disclosed", "source_url": "https://example.com/fictional-ad-post"}
+    ]
+  },
+  "reviews": [],
+  "last_verified": "2026-12-01"
+}
