@@ -8,7 +8,7 @@ from pathlib import Path
 from .collab import archetype_of, price_collab
 from .disclosure import disclosure_summary
 from .io import CONFIG_DIR, ROOT
-from .pricing import estimate_price
+from .pricing import billed_followers, estimate_price
 from .weight import kol_weight
 
 TIERS = [  # (label, representative follower count)
@@ -194,8 +194,9 @@ def rate_card_md(cfg, tax, ccfg):
         for fmt, (lo, hi) in pc["formats"].items():
             cells = []
             for _, n in TIERS:
-                low = max(floor, n / 1000 * lo)
-                high = max(floor * 1.5, n / 1000 * hi)
+                b = billed_followers(n, cfg)
+                low = max(floor, b / 1000 * lo)
+                high = max(floor * 1.5, b / 1000 * hi)
                 cells.append(f"{_fmt_usd(low)}–{_fmt_usd(high)}")
             lines.append(f"| {fmt} | " + " | ".join(cells) + " |")
         lines.append("")

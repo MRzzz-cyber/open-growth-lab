@@ -239,6 +239,13 @@ export function nicheMultiplier(topics, cfg) {
   return round(sum(entries.map(([t, w]) => w * (table[t] ?? 1.0))) / s, 3);
 }
 
+/** Sub-linear audience for pricing (mirrors kolkit/pricing.py billed_followers). */
+export function billedFollowers(followers, cfg) {
+  const s = cfg.follower_scaling;
+  if (!s || !followers || followers <= s.reference_followers) return followers;
+  return s.reference_followers * (followers / s.reference_followers) ** s.exponent;
+}
+
 export function engagementMultiplier(er, benchEr, cfg) {
   const [lo, hi] = cfg.engagement_multiplier_range || [0.8, 1.3];
   if (!er) return 1.0;
@@ -268,8 +275,9 @@ export function estimatePrice(kol, platform, fmt, cfg) {
   const mAuth = 1 - clamp(metrics.bot_suspect_ratio || 0, 0, 0.9);
   const mult = mNiche * mEng * mLang * mAuth;
   const floor = pcfg.min_price_usd || 0;
-  let low = Math.max(floor, followers / 1000 * rateLo * mult);
-  let high = Math.max(floor * 1.5, followers / 1000 * rateHi * mult);
+  const billed = billedFollowers(followers, cfg);
+  let low = Math.max(floor, billed / 1000 * rateLo * mult);
+  let high = Math.max(floor * 1.5, billed / 1000 * rateHi * mult);
   const reported = (kol.reported_rates || [])
     .filter((d) => d.platform === platform && d.format === fmt && d.usd).map((d) => d.usd);
   if (reported.length) {
@@ -285,7 +293,7 @@ export function estimatePrice(kol, platform, fmt, cfg) {
     kol: kol.id, platform, format: fmt, currency: "USD",
     low: r10(low), mid: r10(mid), high: r10(high), confidence,
     breakdown: {
-      followers, base_rate_per_1k: [rateLo, rateHi], niche_multiplier: mNiche,
+      followers, billed_followers: Math.round(billed), base_rate_per_1k: [rateLo, rateHi], niche_multiplier: mNiche,
       engagement_multiplier: mEng, language_multiplier: mLang,
       authenticity_multiplier: round(mAuth, 3), reported_deals_used: reported.length,
     },
@@ -563,6 +571,9 @@ export function rateCardRows(pcfg, platform) {
   const floor = pc.min_price_usd || 0;
   return Object.entries(pc.formats).map(([fmt, [lo, hi]]) => ({
     format: fmt,
-    tiers: TIERS.map(([, n]) => [Math.max(floor, n / 1000 * lo), Math.max(floor * 1.5, n / 1000 * hi)]),
+    tiers: TIERS.map(([, n]) => {
+      const b = billedFollowers(n, pcfg);
+      return [Math.max(floor, b / 1000 * lo), Math.max(floor * 1.5, b / 1000 * hi)];
+    }),
   }));
 }

@@ -5,6 +5,7 @@
     "defi": {"label": "DeFi", "keywords": ["defi", "dex", "amm", "lending", "liquidity", "yield", "tvl", "stablecoin", "perp dex", "restaking", "lst", "lrt", "vault", "借贷", "流动性", "收益", "稳定币", "再质押"]},
     "infra_l1_l2": {"label": "L1 / L2 / Infra", "keywords": ["layer 2", "l2", "rollup", "op stack", "arbitrum", "optimism", "base", "monad", "solana", "ethereum", "sequencer", "data availability", "da layer", "evm", "parallel evm", "公链", "二层", "扩容", "以太坊"]},
     "zk": {"label": "ZK / Cryptography", "keywords": ["zk", "zkp", "zero knowledge", "zkvm", "snark", "stark", "prover", "fhe", "mpc", "零知识", "证明"]},
+    "quantum": {"label": "Quantum / 后量子", "keywords": ["quantum", "quantum computing", "quantum computer", "quantum-resistant", "quantum resistant", "post-quantum", "pqc", "qubit", "qubits", "shor's algorithm", "dilithium", "sphincs", "falcon signatures", "lattice-based", "量子", "量子计算", "抗量子", "后量子"]},
     "ai_agents": {"label": "AI x Crypto", "keywords": ["ai agent", "agents", "agentic", "llm", "decentralized ai", "gpu", "inference", "ai16z", "x402", "智能体", "人工智能", "ai"]},
     "memecoin": {"label": "Memecoin", "keywords": ["meme", "memecoin", "pump.fun", "degen", "ape", "1000x", "100x", "moon", "lfg", "土狗", "金狗", "meme币", "冲"]},
     "trading_ta": {"label": "Trading / TA", "keywords": ["long", "short", "leverage", "liquidation", "chart", "support", "resistance", "breakout", "funding rate", "btc", "entry", "tp", "sl", "合约", "做多", "做空", "爆仓", "支撑", "阻力", "行情"]},

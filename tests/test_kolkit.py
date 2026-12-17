@@ -30,6 +30,8 @@ class KolkitTest(unittest.TestCase):
     def test_taxonomy_en_zh(self):
         self.assertIn("airdrop", self.tax.score_text("新的测试网空投教程，记得交互"))
         self.assertIn("defi", self.tax.score_text("Lending TVL is up on this DEX"))
+        self.assertIn("quantum", self.tax.score_text("Post-quantum signatures before quantum computers break ECDSA"))
+        self.assertIn("quantum", self.tax.score_text("以太坊的抗量子路线图"))
         # word boundary: "dex" must not match inside "index"
         self.assertNotIn("defi", self.tax.score_text("the index rebalanced"))
 
@@ -93,6 +95,16 @@ class KolkitTest(unittest.TestCase):
         self.assertEqual(q["confidence"], "high")
         with self.assertRaises(ValueError):
             estimate_price(kol, "x", "not-a-format", self.cfg)
+
+    def test_price_sublinear_and_niche(self):
+        base = {"id": "n", "languages": ["en"], "topics": {}, "metrics": {}}
+        mid = lambda f, topics=None: estimate_price(dict(base, topics=topics or {}, platforms={"x": {"followers": f}}), "x", "post", self.cfg)["mid"]
+        # 10x followers should cost clearly less than 10x (market: 4-8x)
+        self.assertLess(mid(1_000_000) / mid(100_000), 7)
+        # neutral X post at 1M lands near the public reference ($6,700, Transformer)
+        self.assertTrue(3_000 <= mid(1_000_000) <= 10_000, mid(1_000_000))
+        # quantum audience is priced well above memecoin at the same size
+        self.assertGreater(mid(100_000, {"quantum": 1.0}) / mid(100_000, {"memecoin": 1.0}), 1.5)
 
     def test_match(self):
         self.assertAlmostEqual(cosine({"a": 1}, {"a": 2}), 1.0)
@@ -166,7 +178,11 @@ class KolkitTest(unittest.TestCase):
         res = search(self.kols, "", self.tax, self.cfg, max_price=1000, platform="x")
         self.assertTrue(res)
         self.assertTrue(all(r["quote"]["low"] <= 1000 for r in res))
-        self.assertNotIn("example-defi-researcher", [r["id"] for r in res])
+        got = {r["id"] for r in res}
+        for k in self.kols:
+            if "x" in k["platforms"]:
+                over = estimate_price(k, "x", "post", self.cfg)["low"] > 1000
+                self.assertEqual(k["id"] in got, not over, k["id"])  # over budget <=> excluded
 
     def test_disclosure(self):
         degen = self._kol("example-meme-degen")

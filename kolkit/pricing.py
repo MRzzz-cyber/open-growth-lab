@@ -27,6 +27,15 @@ def benchmarks_for(cfg, platform, followers=None):
     return bench
 
 
+def billed_followers(followers, cfg):
+    """Sub-linear audience for pricing: market prices grow slower than follower counts."""
+    s = cfg.get("follower_scaling")
+    if not s or not followers or followers <= s["reference_followers"]:
+        return followers
+    ref = s["reference_followers"]
+    return ref * (followers / ref) ** s["exponent"]
+
+
 def niche_multiplier(topics, cfg):
     table = cfg.get("niche_multipliers", {})
     if not topics:
@@ -74,8 +83,9 @@ def estimate_price(kol, platform, fmt, cfg):
     mult = m_niche * m_eng * m_lang * m_auth
 
     floor = pcfg.get("min_price_usd", 0)
-    low = max(floor, followers / 1000 * rate_lo * mult)
-    high = max(floor * 1.5, followers / 1000 * rate_hi * mult)
+    billed = billed_followers(followers, cfg)
+    low = max(floor, billed / 1000 * rate_lo * mult)
+    high = max(floor * 1.5, billed / 1000 * rate_hi * mult)
 
     reported = [
         d["usd"]
@@ -107,6 +117,7 @@ def estimate_price(kol, platform, fmt, cfg):
         "confidence": confidence,
         "breakdown": {
             "followers": followers,
+            "billed_followers": round(billed),
             "base_rate_per_1k": [rate_lo, rate_hi],
             "niche_multiplier": m_niche,
             "engagement_multiplier": m_eng,
