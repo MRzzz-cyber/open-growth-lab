@@ -53,6 +53,9 @@ def kol_weight(kol, platform, wcfg, pcfg, brief=None):
     else:
         # posts were read (style present) but no crypto topic matched: that is a real 0, not missing data
         dims["authority"] = 0.0 if kol.get("style") else None
+    if kol.get("archetype") == "insider":
+        # a stated role at a project is domain authority that topic counts cannot see
+        dims["authority"] = min(100.0, (dims["authority"] if dims["authority"] is not None else 50.0) + 25)
 
     bot = _clamp(m.get("bot_suspect_ratio") or 0, 0, 1)
     sr = m.get("sponsored_ratio") or 0

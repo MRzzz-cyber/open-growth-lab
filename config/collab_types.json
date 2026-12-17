@@ -10,7 +10,8 @@
     "creator":    {"label": "NFT·创作者 / Creator",      "primary_format": "post",   "default_pick": "oneshot"},
     "news":       {"label": "资讯号 / News",             "primary_format": "post",   "default_pick": "oneshot"},
     "mass_reach": {"label": "大众号 / Mass-reach",       "primary_format": "post",   "default_pick": "oneshot"},
-    "generalist": {"label": "泛内容 / Generalist",       "primary_format": "post",   "default_pick": "oneshot"}
+    "generalist": {"label": "泛内容 / Generalist",       "primary_format": "post",   "default_pick": "oneshot"},
+    "insider":    {"label": "项目方成员 / Insider",      "primary_format": "thread", "default_pick": "ambassador"}
   },
   "recommendations": {
     "trader":     {"oneshot": "yes",   "launch": "yes",   "activity": "yes",   "ambassador": "yes",   "affiliate": "yes"},
@@ -21,9 +22,14 @@
     "creator":    {"oneshot": "yes",   "launch": "yes",   "activity": "maybe", "ambassador": "yes",   "affiliate": "maybe"},
     "news":       {"oneshot": "yes",   "launch": "maybe", "activity": "no",    "ambassador": "no",    "affiliate": "no"},
     "mass_reach": {"oneshot": "yes",   "launch": "yes",   "activity": "no",    "ambassador": "no",    "affiliate": "no"},
-    "generalist": {"oneshot": "yes",   "launch": "maybe", "activity": "maybe", "ambassador": "maybe", "affiliate": "maybe"}
+    "generalist": {"oneshot": "yes",   "launch": "maybe", "activity": "maybe", "ambassador": "maybe", "affiliate": "maybe"},
+    "insider":    {"oneshot": "maybe", "launch": "yes",   "activity": "yes",   "ambassador": "yes",   "affiliate": "no"}
   },
   "recommendation_notes": {
+    "insider/oneshot": "在职成员发付费推文通常需要公司审批，也容易被视为利益冲突",
+    "insider/activity": "适合 Workshop 讲师、黑客松评委、AMA 嘉宾",
+    "insider/ambassador": "按月付费的生态大使 / 顾问，价值在开发者关系和生态资源",
+    "insider/affiliate": "项目方成员一般不做返佣推广",
     "degen/ambassador": "喊单号的受众追逐短期收益，长期合作很难沉淀用户",
     "news/activity": "资讯号本人不会真的参与活动",
     "mass_reach/activity": "大号不会真的下场参赛，只适合做曝光",
@@ -32,6 +38,15 @@
     "builder/oneshot": "开发者很少接纯付费单帖，更适合长期或集成合作"
   },
   "tool_builder_multiplier": 1.2,
+  "role_floors_note": "USD floors by role, independent of audience size (per month for monthly collabs). Judgment placeholders, not market data: calibrate with real deals.",
+  "role_floors": {
+    "insider": {
+      "oneshot": [300, 800],
+      "launch": [800, 2000],
+      "activity": [600, 1500],
+      "ambassador": [1500, 4000]
+    }
+  },
   "format_aliases": {
     "telegram": {"primary": "post", "thread": "post", "quote_repost": "post", "space_host": "ama"},
     "youtube":  {"primary": "integration", "thread": "integration", "post": "short", "quote_repost": "short", "space_host": "integration"},

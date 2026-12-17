@@ -64,6 +64,7 @@ export function renderProfile(r, kol, tax) {
       <div><span>粉丝</span><b class="num">${fmtNum(r.followers)}</b></div>
       <div><span>质量分</span><b class="num">${r.quality ?? "—"}</b></div>
       <div><span>话题相似度</span><b class="num">${r.topic_similarity ?? "—"}</b></div>
+      ${kol.affiliation ? `<div><span>身份</span><b>${esc(kol.affiliation.role)} <span class="marked">@${esc(kol.affiliation.org)}</span></b></div>` : ""}
       ${ageYears !== null ? `<div><span>账号年龄</span><b class="num ${ageYears < 0.5 ? "alert" : ""}">${ageYears < 1 ? `${Math.max(1, Math.round(ageYears * 12))} 个月` : `${ageYears.toFixed(1)} 年`}</b></div>` : ""}
       ${acct?.post_count ? `<div><span>累计发帖</span><b class="num">${fmtNum(acct.post_count)}</b></div>` : ""}
     </div>

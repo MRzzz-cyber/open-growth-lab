@@ -1,6 +1,7 @@
 import unittest
 
-from kolkit.classify import ARCHETYPES, archetype_from_bio, infer_archetype, profile_posts, refine_archetype
+from kolkit.classify import (ARCHETYPES, archetype_from_bio, detect_affiliation, infer_archetype, profile_posts,
+                             refine_archetype)
 from kolkit.collab import collab_matrix, price_collab
 from kolkit.disclosure import disclosure_summary, trust_multiplier, validate_onchain
 from kolkit.export import kol_index_rows, rate_card_md
@@ -53,6 +54,32 @@ class KolkitTest(unittest.TestCase):
         self.assertIsNone(archetype_from_bio("gm"))
         self.assertEqual(refine_archetype("generalist", "DeFi analyst"), "researcher")
         self.assertEqual(refine_archetype("trader", "DeFi analyst"), "trader")
+
+    def test_insider(self):
+        bio = "vincentjin.eth Injective(@injective) APAC DevRel NYU alumni Building @ninjalabscn"
+        self.assertEqual(detect_affiliation(bio), {"role": "DevRel", "org": "injective", "tier": "team"})
+        self.assertEqual(detect_affiliation("Digital Artist | Amb @Injective $INJ")["tier"], "ambassador")
+        self.assertEqual(detect_affiliation("Core Member @lxdao_official")["tier"], "team")
+        self.assertEqual(refine_archetype("trader", "Ambassador @injective", 700), "trader")  # ambassadors keep their type
+        self.assertIsNone(detect_affiliation("DevRel, building cool stuff"))  # no project named
+        self.assertIsNone(detect_affiliation("fan of @injective"))            # no role
+        self.assertEqual(refine_archetype("news", bio, 812), "insider")
+        self.assertEqual(refine_archetype("news", bio, 3_000_000), "news")    # big founders keep their type
+        # short link quote-posts are not a news account
+        style = {"contract_address_ratio": 0, "cashtag_ratio": 0, "thread_ratio": 0, "avg_length": 30, "link_ratio": 1}
+        self.assertEqual(infer_archetype(style, {}), "generalist")
+        self.assertNotIn("memecoin", self.tax.score_text("LFG"))
+        # role-based floors: an 812-follower DevRel is not priced at the platform minimum
+        kol = {"id": "c", "archetype": "insider", "affiliation": {"role": "DevRel", "org": "injective"},
+               "platforms": {"x": {"followers": 812}}, "languages": ["en"], "topics": {"infra_l1_l2": 1.0},
+               "metrics": {"x": {"engagement_rate": 0.01, "view_rate": 0.25}}, "quality": {"x": {"score": 55}}}
+        self.assertGreaterEqual(estimate_price(kol, "x", "post", self.cfg)["low"], 300)
+        amb = price_collab(kol, "x", "ambassador", self.ccfg, self.cfg)
+        self.assertGreaterEqual(amb["per_month_mid"], 2000)
+        r = analyze(kol, {}, self.cfg, self.ccfg, self.funnel, self.wcfg)
+        self.assertEqual((r["verdict"], r["top_pick"]), ("go", "ambassador"))
+        self.assertTrue(any("@injective" in x for x in r["reasons"]))
+        self.assertIsNone(r["target_price_usd"])  # no reach-based haggling for insiders
         style = {"contract_address_ratio": 0, "cashtag_ratio": 0, "thread_ratio": 0,
                  "avg_length": 50, "link_ratio": 0}
         self.assertEqual(infer_archetype(style, {"defi": 0.3, "ai_agents": 0.3}, 400_000), "mass_reach")

@@ -180,4 +180,29 @@ check(M.buildKol({ ...fin, posts: "gm\nhello" }, null, ctx).archetype === "resea
 }
 
 console.log(`${checks - failures}/${checks} checks passed`);
+
+// ---------------------------------------------------------------- insiders (mirrors tests/test_kolkit.py test_insider)
+{
+  const bio = "vincentjin.eth Injective(@injective) APAC DevRel NYU alumni Building @ninjalabscn";
+  const a = K.detectAffiliation(bio);
+  check(a && a.role === "DevRel" && a.org === "injective", "detectAffiliation");
+  check(K.detectAffiliation("Digital Artist | Amb @Injective $INJ")?.tier === "ambassador", "ambassador tier");
+  check(K.detectAffiliation("Core Member @lxdao_official")?.tier === "team", "core member is team");
+  check(K.refineArchetype("trader", "Ambassador @injective", 700) === "trader", "ambassadors keep their type");
+  check(K.refineArchetype("news", bio, 812) === "insider" && K.refineArchetype("news", bio, 3e6) === "news", "insider only below mass reach");
+  check(!("memecoin" in ctx.tax.scoreText("LFG")), "LFG is not memecoin");
+  const posts = ["good jobs! https://t.co/a", "LFG https://t.co/b", "lets build together! https://t.co/c", "see ya in Bangkok! https://t.co/d"]
+    .map((text) => JSON.stringify({ text, likes: 8, replies: 1, reposts: 1, views: 250 })).join("\n");
+  const inp = { ...M.emptyInput(), handle: "@chuhan", followers: 812, languages: ["en"], posts,
+    meta: { handle: "@chuhan", name: "Chuhan", description: bio, followers: 812 } };
+  const k = M.buildKol(inp, null, ctx);
+  check(k.archetype === "insider" && k.affiliation?.org === "injective", `insider from bio: ${k.archetype}`);
+  check(k.topics.infra_l1_l2 > 0 && !k.topics.memecoin, `topics from bio: ${JSON.stringify(k.topics)}`);
+  const ev = M.evaluate(k, "x", {}, ctx);
+  check(ev.report.top_pick === "ambassador" && ev.report.quote.per_month_mid >= 2000, `insider pick ${ev.report.top_pick} ${ev.report.quote?.per_month_mid}`);
+  check(ev.quotes.find((q) => q.format === "post").low >= 300, "insider post floor");
+  check(ev.report.target_price_usd === null, "no reach-based counter-offer for insiders");
+  check(R.renderResult({ ...ev, kol: k, tax: ctx.tax, wcfg: ctx.weight }).includes("@injective"), "profile shows affiliation");
+  console.log(`${checks - failures}/${checks} checks passed (incl. insiders)`);
+}
 process.exit(failures ? 1 : 0);

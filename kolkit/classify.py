@@ -24,7 +24,7 @@ TOOL_BUILDER = re.compile(
 
 # Stable archetype ids. Labels / collab recommendations live in config/collab_types.json.
 ARCHETYPES = ["trader", "degen", "researcher", "builder", "educator", "creator", "news",
-              "mass_reach", "generalist"]
+              "mass_reach", "generalist", "insider"]
 MASS_REACH_FOLLOWERS = 150_000
 
 
@@ -72,7 +72,8 @@ def infer_archetype(style, topics, followers=None):
         return "creator"
     if topics.get("research", 0) > 0.25 or (style["thread_ratio"] > 0.3 and style["avg_length"] > 180):
         return "researcher"
-    if style["link_ratio"] > 0.6:
+    # news accounts post headlines with links; short quote-reposts with a link are not news
+    if style["link_ratio"] > 0.6 and style["avg_length"] >= 80:
         return "news"
     if followers and followers >= MASS_REACH_FOLLOWERS and (max(topics.values()) if topics else 0) < 0.35:
         return "mass_reach"
@@ -98,8 +99,38 @@ def archetype_from_bio(bio):
     return None
 
 
-def refine_archetype(archetype, bio):
-    """Use the bio only when posts gave no specific archetype."""
+# A stated role at a named project ("Injective(@injective) APAC DevRel") makes the account an
+# ecosystem insider: valued for credibility and relationships, not reach. Mirrored in web/kolkit.js.
+INSIDER_ROLE = re.compile(
+    r"\b(dev ?rel|developer relations|developer advocate|head of [a-z]+|founder|co-?founder|ceo|cto|coo|cmo"
+    r"|core (?:contributor|team|dev|member)|ecosystem (?:lead|manager)|community (?:lead|manager)|growth lead|bd lead)\b"
+    r"|开发者关系|生态负责人|社区负责人|创始人|联合创始人|核心成员",
+    re.I,
+)
+# community ambassadors: worth flagging (competitor conflicts) but they are hireable creators, not staff
+AMBASSADOR_ROLE = re.compile(r"\bambassador\b|\bamb\b(?=\s*@)|大使", re.I)
+ORG_MENTION = re.compile(r"@([A-Za-z0-9_]{2,15})")
+
+
+def detect_affiliation(bio):
+    """{'role', 'org', 'tier': 'team' | 'ambassador'} when the bio states a role at an @project, else None."""
+    org = ORG_MENTION.search(bio or "")
+    if not org:
+        return None
+    role = INSIDER_ROLE.search(bio or "")
+    if role:
+        return {"role": role.group(0).strip(), "org": org.group(1), "tier": "team"}
+    amb = AMBASSADOR_ROLE.search(bio or "")
+    if amb:
+        return {"role": "Ambassador", "org": org.group(1), "tier": "ambassador"}
+    return None
+
+
+def refine_archetype(archetype, bio, followers=None):
+    """A stated project role wins below mass reach; otherwise the bio only fills in generic archetypes."""
+    aff = detect_affiliation(bio)
+    if aff and aff["tier"] == "team" and (not followers or followers < MASS_REACH_FOLLOWERS):
+        return "insider"
     if archetype in ("generalist", "mass_reach"):
         return archetype_from_bio(bio) or archetype
     return archetype

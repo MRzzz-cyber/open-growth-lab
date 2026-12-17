@@ -82,7 +82,8 @@ def estimate_price(kol, platform, fmt, cfg):
     m_auth = 1 - _clamp(metrics.get("bot_suspect_ratio", 0) or 0, 0, 0.9)
     mult = m_niche * m_eng * m_lang * m_auth
 
-    floor = pcfg.get("min_price_usd", 0)
+    # some archetypes (project insiders) have a floor set by role, not audience size
+    floor = max(pcfg.get("min_price_usd", 0), cfg.get("archetype_min_price_usd", {}).get(kol.get("archetype"), 0))
     billed = billed_followers(followers, cfg)
     low = max(floor, billed / 1000 * rate_lo * mult)
     high = max(floor * 1.5, billed / 1000 * rate_hi * mult)

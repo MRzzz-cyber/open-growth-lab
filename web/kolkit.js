@@ -3,7 +3,7 @@
 // output with values precomputed by Python (`python -m kolkit build-web`).
 
 export const ARCHETYPES = ["trader", "degen", "researcher", "builder", "educator", "creator", "news",
-  "mass_reach", "generalist"];
+  "mass_reach", "generalist", "insider"];
 export const MASS_REACH_FOLLOWERS = 150000;
 
 const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
@@ -97,7 +97,8 @@ export function inferArchetype(style, topics, followers) {
   if (t("airdrop") > 0.3) return "educator";
   if (t("nft_gaming") > 0.3) return "creator";
   if (t("research") > 0.25 || (style.thread_ratio > 0.3 && style.avg_length > 180)) return "researcher";
-  if (style.link_ratio > 0.6) return "news";
+  // news accounts post headlines with links; short quote-reposts with a link are not news
+  if (style.link_ratio > 0.6 && style.avg_length >= 80) return "news";
   const maxTopic = Object.values(topics).length ? Math.max(...Object.values(topics)) : 0;
   if (followers && followers >= MASS_REACH_FOLLOWERS && maxTopic < 0.35) return "mass_reach";
   return "generalist";
@@ -120,7 +121,24 @@ export function archetypeFromBio(bio) {
 }
 
 /** Use the bio only when posts gave no specific archetype. */
-export function refineArchetype(archetype, bio) {
+// A stated role at a named project makes the account an ecosystem insider (mirrors classify.py).
+const INSIDER_ROLE = /\b(dev ?rel|developer relations|developer advocate|head of [a-z]+|founder|co-?founder|ceo|cto|coo|cmo|core (?:contributor|team|dev|member)|ecosystem (?:lead|manager)|community (?:lead|manager)|growth lead|bd lead)\b|开发者关系|生态负责人|社区负责人|创始人|联合创始人|核心成员/i;
+const AMBASSADOR_ROLE = /\bambassador\b|\bamb\b(?=\s*@)|大使/i;
+const ORG_MENTION = /@([A-Za-z0-9_]{2,15})/;
+
+export function detectAffiliation(bio) {
+  const org = (bio || "").match(ORG_MENTION);
+  if (!org) return null;
+  const role = (bio || "").match(INSIDER_ROLE);
+  if (role) return { role: role[0].trim(), org: org[1], tier: "team" };
+  if (AMBASSADOR_ROLE.test(bio || "")) return { role: "Ambassador", org: org[1], tier: "ambassador" };
+  return null;
+}
+
+/** A stated project role wins below mass reach; otherwise the bio only fills in generic archetypes. */
+export function refineArchetype(archetype, bio, followers) {
+  const aff = detectAffiliation(bio);
+  if (aff && aff.tier === "team" && (!followers || followers < MASS_REACH_FOLLOWERS)) return "insider";
   return archetype === "generalist" || archetype === "mass_reach" ? archetypeFromBio(bio) || archetype : archetype;
 }
 
@@ -274,7 +292,7 @@ export function estimatePrice(kol, platform, fmt, cfg) {
   const mLang = languageMultiplier(kol.languages || [], cfg);
   const mAuth = 1 - clamp(metrics.bot_suspect_ratio || 0, 0, 0.9);
   const mult = mNiche * mEng * mLang * mAuth;
-  const floor = pcfg.min_price_usd || 0;
+  const floor = Math.max(pcfg.min_price_usd || 0, (cfg.archetype_min_price_usd || {})[kol.archetype] || 0);
   const billed = billedFollowers(followers, cfg);
   let low = Math.max(floor, billed / 1000 * rateLo * mult);
   let high = Math.max(floor * 1.5, billed / 1000 * rateHi * mult);
@@ -353,12 +371,18 @@ export function priceCollab(kol, platform, collabId, ccfg, pcfg) {
   const months = c.per_month ? (c.months || 1) : 1;
   let mult = (c.bundle_discount ?? 1.0) * months;
   if (kol.tool_builder) mult *= ccfg.tool_builder_multiplier ?? 1.0;
+  low *= mult; mid *= mult; high *= mult;
+  const rf = ((ccfg.role_floors || {})[arch] || {})[collabId];
+  if (rf) {
+    const f0 = rf[0] * months, f1 = rf[1] * months;
+    low = Math.max(low, f0); high = Math.max(high, f1); mid = Math.max(mid, (f0 + f1) / 2);
+  }
   return {
     collab: collabId, label: c.label, recommended: rec,
     note: (ccfg.recommendation_notes || {})[`${arch}/${collabId}`] || "",
     platform, term: c.term, deliverables: items, months,
-    low: r10(low * mult), mid: r10(mid * mult), high: r10(high * mult),
-    per_month_mid: months > 1 ? r10(mid * mult / months) : null,
+    low: r10(low), mid: r10(mid), high: r10(high),
+    per_month_mid: months > 1 ? r10(mid / months) : null,
     rev_share_pct: c.rev_share_pct || null,
     touch_points: (c.touch_points || 1) * months,
     confidence: confs.length ? confs.reduce((a, b) => CONF_ORDER.indexOf(a) <= CONF_ORDER.indexOf(b) ? a : b) : "low",
@@ -406,6 +430,7 @@ export function kolWeight(kol, platform, wcfg, pcfg, brief) {
     const niche = clamp((nicheMultiplier(topics, pcfg) - nlo) / (nhi - nlo), 0, 1);
     dims.authority = 100 * (0.6 * concentration + 0.4 * niche);
   } else dims.authority = kol.style ? 0 : null; // posts read but no crypto topic = 0, not missing (mirrors weight.py)
+  if (kol.archetype === "insider") dims.authority = Math.min(100, (dims.authority ?? 50) + 25);
   const bot = clamp(m.bot_suspect_ratio || 0, 0, 1);
   const sr = m.sponsored_ratio || 0;
   dims.trust = 100 * (1 - bot) * trustMultiplier(kol) * (1 - 0.5 * clamp((sr - 0.3) / 0.5, 0, 1));
@@ -514,6 +539,13 @@ export function analyze(kol, brief, pcfg, ccfg, funnel, wcfg, platformOverride) 
   if (quality === null) weak.push("没有互动数据，质量未知");
   else if (quality < 50) weak.push(`质量分 ${quality} 偏低`);
   if (disc.undisclosed_alleged) weak.push("有公开调查指称的未披露收款");
+  if (arch === "insider" && kol.affiliation) {
+    notes.push(`身份：@${kol.affiliation.org} ${kol.affiliation.role}（来自简介）。在职成员合作通常需所属项目方许可，竞品合作可能受限；更适合生态联合活动、Workshop、AMA 嘉宾或长期大使`);
+  } else if (kol.affiliation?.tier === "team") {
+    notes.push(`身份：@${kol.affiliation.org} ${kol.affiliation.role}（来自简介）。项目方核心人物通常不接付费推广，合作需走官方渠道`);
+  } else if (kol.affiliation) {
+    notes.push(`身份：@${kol.affiliation.org} 大使（来自简介）。合作前确认是否与其所在生态存在竞争`);
+  }
 
   let pick = topPick(arch, matrix, brief, ccfg);
   let verdict;
@@ -529,11 +561,12 @@ export function analyze(kol, brief, pcfg, ccfg, funnel, wcfg, platformOverride) 
   if (verdict === "go" && quote) {
     const budget = brief.budget_per_kol_usd;
     const over = budget && quote.mid > budget;
-    if (over || (roi && roi.roi !== null && roi.roi < 0)) {
+    const roiBad = arch !== "insider" && roi && roi.roi !== null && roi.roi < 0;
+    if (over || roiBad) {
       verdict = "negotiate";
       const caps = [quote.low];
       if (budget) caps.push(budget);
-      if (roi && roi.break_even_price_usd > 0) caps.push(roi.break_even_price_usd);
+      if (roiBad && roi.break_even_price_usd > 0) caps.push(roi.break_even_price_usd);
       target = r10(Math.min(...caps));
       if (over) {
         notes.push(`模型中位价 $${quote.mid.toFixed(0)} 超出单 KOL 预算 $${Number(budget).toFixed(0)}`);
@@ -543,7 +576,7 @@ export function analyze(kol, brief, pcfg, ccfg, funnel, wcfg, platformOverride) 
           notes.push(`替代方案：改为${alt.label}（${alt.collab}），中位价 $${alt.mid.toFixed(0)}`);
         }
       }
-      if (roi && roi.roi !== null && roi.roi < 0)
+      if (roiBad)
         notes.push(`按当前假设 ROI 为 ${Math.round(roi.roi * 100)}%，盈亏平衡价约 $${roi.break_even_price_usd.toFixed(0)}`);
     }
   }

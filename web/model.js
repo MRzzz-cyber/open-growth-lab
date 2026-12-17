@@ -138,12 +138,27 @@ export function buildKol(input, base, ctx) {
   }
 
   let topics = prof && Object.keys(prof.topics).length ? prof.topics : null;
+  // short posts ("LFG", a bare link) say little: when under 30% of posts match a topic, blend in the bio
+  const bio = input.meta?.description || "";
+  if (prof && prof.topic_coverage < 0.3 && bio) {
+    const hits = ctx.tax.scoreText(bio);
+    const bioTotal = Object.values(hits).reduce((a, b) => a + b, 0);
+    if (bioTotal) {
+      const cov = prof.topic_coverage;
+      const mixed = {};
+      for (const [t, v] of Object.entries(topics || {})) mixed[t] = v * cov;
+      for (const [t, n] of Object.entries(hits)) mixed[t] = (mixed[t] || 0) + (n / bioTotal) * (1 - cov);
+      const s = Object.values(mixed).reduce((a, b) => a + b, 0);
+      topics = Object.fromEntries(Object.entries(mixed).sort((a, b) => b[1] - a[1]).map(([t, v]) => [t, round(v / s, 4)]));
+    }
+  }
   if (!topics && input.topics?.length) topics = Object.fromEntries(input.topics.map((t) => [t, round(1 / input.topics.length, 4)]));
   if (!topics) topics = baseSame?.topics || {};
 
   let archetype = input.archetype && input.archetype !== "auto" ? input.archetype : null;
   if (!archetype) archetype = prof ? prof.archetype : (baseSame?.archetype || K.inferArchetype(NEUTRAL_STYLE, topics, followers));
-  if (!input.archetype || input.archetype === "auto") archetype = K.refineArchetype(archetype, input.meta?.description);
+  if (!input.archetype || input.archetype === "auto") archetype = K.refineArchetype(archetype, bio, followers);
+  const affiliation = K.detectAffiliation(bio) || baseSame?.affiliation || null;
 
   const keptRecords = ((baseSame?.onchain || {}).paid_promotion_records || []).filter((r) => r.disclosed);
   const synth = (status, count) => Array.from({ length: Math.max(0, n(count) || 0) }, () => ({
@@ -171,6 +186,7 @@ export function buildKol(input, base, ctx) {
     last_verified: new Date().toISOString().slice(0, 10),
   };
   if (prof) kol.style = { [p]: prof.style };
+  if (affiliation) kol.affiliation = affiliation;
   if (input.meta) {
     kol.account = {
       created_at: input.meta.created_at, bio: input.meta.description, following: input.meta.following,

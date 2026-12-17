@@ -43,6 +43,12 @@ def price_collab(kol, platform, collab_id, ccfg, pcfg):
     mult = c.get("bundle_discount", 1.0) * months
     if kol.get("tool_builder"):
         mult *= ccfg.get("tool_builder_multiplier", 1.0)
+    low, mid, high = low * mult, mid * mult, high * mult
+    # role-based floors (e.g. an insider's monthly ambassador fee), per month for monthly collabs
+    rf = ccfg.get("role_floors", {}).get(arch, {}).get(collab_id)
+    if rf:
+        f0, f1 = rf[0] * months, rf[1] * months
+        low, high, mid = max(low, f0), max(high, f1), max(mid, (f0 + f1) / 2)
 
     return {
         "collab": collab_id,
@@ -53,10 +59,10 @@ def price_collab(kol, platform, collab_id, ccfg, pcfg):
         "term": c["term"],
         "deliverables": items,
         "months": months,
-        "low": round(low * mult, -1),
-        "mid": round(mid * mult, -1),
-        "high": round(high * mult, -1),
-        "per_month_mid": round(mid * mult / months, -1) if months > 1 else None,
+        "low": round(low, -1),
+        "mid": round(mid, -1),
+        "high": round(high, -1),
+        "per_month_mid": round(mid / months, -1) if months > 1 else None,
         "rev_share_pct": c.get("rev_share_pct"),
         "touch_points": c.get("touch_points", 1) * months,
         "confidence": min(confs, key=CONF_ORDER.index) if confs else "low",

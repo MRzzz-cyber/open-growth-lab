@@ -12,7 +12,8 @@
     "creator": 0.005,
     "news": 0.004,
     "mass_reach": 0.003,
-    "generalist": 0.004
+    "generalist": 0.004,
+    "insider": 0.006
   },
   "default_activation_rate": 0.15,
   "default_ltv_usd": 20

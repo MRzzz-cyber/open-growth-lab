@@ -123,6 +123,14 @@ def analyze(kol, brief, pcfg, ccfg, funnel, wcfg=None):
         weak.append(f"质量分 {quality} 偏低")
     if disc["undisclosed_alleged"]:
         weak.append("有公开调查指称的未披露收款")
+    aff = kol.get("affiliation")
+    if arch == "insider" and aff:
+        notes.append(f"身份：@{aff['org']} {aff['role']}（来自简介）。在职成员合作通常需所属项目方许可，"
+                     "竞品合作可能受限；更适合生态联合活动、Workshop、AMA 嘉宾或长期大使")
+    elif aff and aff.get("tier") == "team":
+        notes.append(f"身份：@{aff['org']} {aff['role']}（来自简介）。项目方核心人物通常不接付费推广，合作需走官方渠道")
+    elif aff:
+        notes.append(f"身份：@{aff['org']} 大使（来自简介）。合作前确认是否与其所在生态存在竞争")
 
     pick = _top_pick(arch, matrix, brief, ccfg)
     if skip:
@@ -146,12 +154,14 @@ def analyze(kol, brief, pcfg, ccfg, funnel, wcfg=None):
     if verdict == "go" and quote:
         budget = brief.get("budget_per_kol_usd")
         over_budget = budget and quote["mid"] > budget
-        if over_budget or (roi and roi["roi"] is not None and roi["roi"] < 0):
+        # insiders are not valued by audience reach, so a reach-based ROI does not drive the counter-offer
+        roi_bad = arch != "insider" and roi and roi["roi"] is not None and roi["roi"] < 0
+        if over_budget or roi_bad:
             verdict = "negotiate"
             caps = [quote["low"]]
             if budget:
                 caps.append(budget)
-            if roi and roi["break_even_price_usd"] > 0:
+            if roi_bad and roi["break_even_price_usd"] > 0:
                 caps.append(roi["break_even_price_usd"])
             target_price = round(min(caps), -1)
             if over_budget:
@@ -161,7 +171,7 @@ def analyze(kol, brief, pcfg, ccfg, funnel, wcfg=None):
                 if alts:
                     alt = next((m for m in alts if m["mid"] <= budget), alts[0])
                     notes.append(f"替代方案：改为{alt['label']}（`{alt['collab']}`），中位价 ${alt['mid']:.0f}")
-            if roi and roi["roi"] is not None and roi["roi"] < 0:
+            if roi_bad:
                 notes.append(f"按当前假设 ROI 为 {roi['roi']:.0%}，盈亏平衡价约 ${roi['break_even_price_usd']:.0f}")
 
     return {
