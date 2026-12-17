@@ -169,7 +169,12 @@ check(M.buildKol({ ...fin, posts: "gm\nhello" }, null, ctx).archetype === "resea
   check(cards.includes('data-kol="vitalikbuterin"') && cards.includes("不计次") && !cards.includes("undefined"), "render board cards");
   check(R.renderBoardPreview(items).includes("#/board") && R.renderBoardPreview([]) === "", "render board preview");
   const rows = R.renderBoardRows(items, Date.parse("2026-12-17T14:00:00Z"));
-  check(rows.includes("2 小时前") && rows.includes("$24,900") && !rows.includes("undefined"), "render board rows");
+  check(rows.includes("2 小时前") && rows.includes("$24,900/条") && !rows.includes("undefined"), "render board rows");
+  for (const [low, mid, high, expected] of [[1500, 3000, 4500, "$1,000/月"], [4500, 8250, 12000, "$2,750/月"]]) {
+    const entry = { ...items[0], pick: { collab: "ambassador", months: 3, low, mid, high } };
+    const row = R.renderBoardRows([entry]);
+    check(row.includes(expected) && !row.includes("$24,900") && R.boardQuote(entry).mid === mid / 3, "board monthly price and sort key");
+  }
   // a board snapshot (derived profile, no posts) evaluates fully in the browser
   const snapKol = { ...M.exportableKol(fk), id: "example_defi" };
   delete snapKol.style;

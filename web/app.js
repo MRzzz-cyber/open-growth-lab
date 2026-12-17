@@ -172,7 +172,7 @@ function goEvaluate(handle) {
 const BOARD_SORT = {
   score: (a, b) => (b.score ?? 0) - (a.score ?? 0),
   followers: (a, b) => (b.followers ?? 0) - (a.followers ?? 0),
-  price: (a, b) => (b.post_quote?.mid ?? 0) - (a.post_quote?.mid ?? 0),
+  price: (a, b) => (R.boardQuote(b)?.mid ?? 0) - (R.boardQuote(a)?.mid ?? 0),
   recent: (a, b) => String(b.fetched_at).localeCompare(String(a.fetched_at)),
 };
 
