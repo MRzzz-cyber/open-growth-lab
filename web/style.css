@@ -145,6 +145,14 @@ details[open] summary { margin-bottom: 12px; }
 .quick-status.err { color: var(--taste-alert); }
 .quick-status.ok { color: var(--taste-ink-body); }
 .quick-status.ok b { background: var(--marker); color: #161616; font-weight: 400; padding: 0 2px; }
+.keybox { margin-top: 10px; padding-top: 0; border-top: 0; }
+.keybox summary { font-size: 11px; color: var(--taste-ink-soft); }
+.keybox summary::after { content: none; }
+.keybox summary em { font: 10px var(--taste-mono); color: var(--taste-ink-faint); margin-left: 6px; }
+.keybox summary em.on { background: var(--marker); color: #161616; padding: 0 2px; }
+.keybox[open] summary { margin-bottom: 8px; }
+.keybox .quick-row input { font: 11px var(--taste-mono); padding: 7px 9px; }
+.keybox .note-line a { color: var(--taste-ink-soft); text-decoration: underline; text-underline-offset: 2px; }
 .form details h3 + h3, .form details .row + h3 { margin-top: 18px; }
 .form details > .row:first-of-type { margin-top: 4px; }
 .post-text a { color: var(--taste-ink-mid); }

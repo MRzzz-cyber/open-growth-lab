@@ -22,7 +22,15 @@
 X 的官方 API 需要密钥，也不允许浏览器直接调用，所以仓库里有一个很小的 Cloudflare Worker（[worker/](worker/src/index.mjs)）做中转：
 
 - 密钥只存放在 Worker 的 secret `X_BEARER_TOKEN` 里，网页拿不到
-- X API 按量计费，查一次约 $0.06（1 个账号 + 10 条帖子）。同一账号 12 小时内走缓存，不重复计费
+- X API 按量计费（X 已在 2026-02 取消免费档），查一次约 $0.06（1 个账号 + 10 条帖子）
+
+| 额度 | 次数 | 谁付费 |
+|---|---|---|
+| 免费 | 每个访客每天 5 次新查询，全站每天 200 次（Durable Object 计数，IP 只存加盐哈希） | 站点的 X 额度 |
+| 缓存 | 12 小时内查过的账号不限次数，不计次 | — |
+| 自带密钥 | 不限次数。密钥只存在访客浏览器里，随请求经中转转发给 X，不记录不存储 | 访客自己的 X 账户 |
+| 手动填写 / KOL 库 | 不限次数，不调用 X | — |
+
 - 每个 IP 每分钟最多 20 次，只允许本站域名调用；**最可靠的上限是在 X 开发者后台设置每月消费上限**
 - 自己部署：`npx wrangler deploy --config worker/wrangler.jsonc`，再 `npx wrangler secret put X_BEARER_TOKEN --config worker/wrangler.jsonc`，最后把 Worker 地址填到仓库的 Actions 变量 `OGL_FETCH_ENDPOINT`
 - 本地测试不花钱：`node worker/mock-server.mjs` 会启动一个模拟的 X 接口

@@ -2,7 +2,7 @@
 //   node worker/mock-server.mjs [port]
 // Runs the real worker code with a fake X API behind it, serving GET /v1/x?handle=… with CORS.
 import { createServer } from "node:http";
-import worker from "./src/index.mjs";
+import worker, { Quota } from "./src/index.mjs";
 
 const port = Number(process.argv[2] || 8790);
 const user = (handle) => ({
@@ -32,7 +32,18 @@ globalThis.fetch = async (url) => {
   if (m) return new Response(JSON.stringify({ data: user(m[1]) }));
   return new Response(JSON.stringify({ data: tweets }));
 };
-const env = { X_BEARER_TOKEN: "mock", ALLOWED_ORIGINS: "http://127.0.0.1:8000,http://localhost:8000,http://127.0.0.1:8769" };
+// in-memory Durable Object stand-in, so the free quota behaves like production
+const mem = new Map();
+const quota = new Quota({ storage: {
+  get: async (k) => mem.get(k),
+  put: async (k, v) => { if (typeof k === "object") for (const [a, b] of Object.entries(k)) mem.set(a, b); else mem.set(k, v); },
+  deleteAll: async () => mem.clear(),
+} });
+const env = {
+  X_BEARER_TOKEN: "mock", ALLOWED_ORIGINS: "http://127.0.0.1:8000,http://localhost:8000,http://127.0.0.1:8769",
+  FREE_LOOKUPS_PER_IP_PER_DAY: process.env.FREE || "5", DAILY_LOOKUP_LIMIT: "200",
+  QUOTA: { idFromName: () => "daily", get: () => ({ fetch: (u, init) => quota.fetch(new Request(u, init)) }) },
+};
 
 createServer(async (req, res) => {
   const r = await worker.fetch(new Request(`http://127.0.0.1:${port}${req.url}`, { method: req.method, headers: req.headers }), env);

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>KOL 权重 — Open Growth Lab</title>
-  <meta name="description" content="开源的 Web3 KOL 权重识别、报价与合作建议工具。所有计算在浏览器本地完成。">
+  <meta name="description" content="开源的 Web3 KOL 权重识别、报价与合作建议工具。输入 X 账号即可自动识别。">
   <meta name="theme-color" content="#ffffff">
   <link rel="preload" href="fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="style.css">
@@ -21,7 +21,7 @@
       <a href="#/about" data-tab="about"><span>方法说明</span><small>↗</small></a>
     </nav>
     <div class="sidebar-foot">
-      <small>所有计算在浏览器本地完成<br>不上传任何数据</small>
+      <small>评分在浏览器本地计算<br>识别时只读取 X 公开数据</small>
       <a href="https://github.com/MRzzz-cyber/open-growth-lab" target="_blank" rel="noopener">GitHub ↗</a>
     </div>
   </aside>
@@ -45,7 +45,15 @@
               <input id="q-handle" placeholder="@handle 或 x.com/handle" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
               <button type="button" id="q-go" class="btn ink">识别</button>
             </div>
-            <p id="q-status" class="quick-status">回车即可 · 读取最近 10 条原创帖子 · 同一账号 12 小时内走缓存</p>
+            <p id="q-status" class="quick-status">回车即可 · 读取最近 10 条原创帖子</p>
+            <details id="keybox" class="keybox">
+              <summary>使用自己的 X API 密钥 <em id="k-state">不限次数</em></summary>
+              <div class="quick-row">
+                <input id="k-token" type="password" placeholder="Bearer Token" autocomplete="off" spellcheck="false">
+                <button type="button" id="k-save" class="btn">保存</button>
+              </div>
+              <p class="note-line">密钥只保存在这台设备的浏览器里。查询时经由本站的中转服务转发给 X，不会被记录或存储，费用记在你自己的 X 账户。<a href="#" id="k-clear">清除密钥</a></p>
+            </details>
           </div>
 
           <details id="manual">
@@ -180,7 +188,16 @@
           <li><b>只给返佣</b>：质量偏低、没有互动数据，或被指称收钱未披露</li>
           <li><b>跳过</b>：被排除、低于门槛、话题不匹配、质量分 &lt; 35，或有已证实的未披露收款</li>
         </ul>
-        <h3>注意</h3>
+        <h3>额度</h3>
+        <div class="table-wrap"><table>
+          <tr><th>方式</th><th>次数</th><th>费用</th></tr>
+          <tr><td><b>免费</b></td><td id="a-free">每人每天 5 次新查询，全站每天有总上限</td><td>本站承担</td></tr>
+          <tr><td><b>缓存</b></td><td>12 小时内查过的账号，不限次数</td><td>不计次</td></tr>
+          <tr><td><b>自带密钥</b></td><td>不限次数</td><td>你的 X API 账户，约 $0.06 / 次</td></tr>
+          <tr><td><b>手动填写 / KOL 库</b></td><td>不限次数</td><td>免费，不调用 X</td></tr>
+        </table></div>
+        <p>X API 按量计费：读一个账号 $0.01、一条帖子 $0.005，一次查询（1 个账号 + 10 条帖子）约 $0.06。申请密钥：<a href="https://console.x.com" target="_blank" rel="noopener">console.x.com ↗</a>。</p>
+        <h3>注意事项</h3>
         <ul>
           <li>报价、转化率等参数目前是<b>占位假设</b>，需要用真实成交价和复盘数据校准。</li>
           <li>质量分和风险提示只是尽调参考，不能作为公开指控的依据，见 <a href="https://github.com/MRzzz-cyber/open-growth-lab/blob/main/ETHICS.md" target="_blank" rel="noopener">ETHICS.md ↗</a>。</li>

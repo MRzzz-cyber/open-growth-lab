@@ -64,7 +64,7 @@ function writeInput(i) {
 // ------------------------------------------------------------------ evaluate
 let timer = null;
 function onFormChange(e) {
-  if (e && e.target && (e.target.id === "f-load" || e.target.id === "q-handle")) return;
+  if (e && e.target && ["f-load", "q-handle", "k-token"].includes(e.target.id)) return;
   if (state.base) state.dirty = true;
   clearTimeout(timer);
   timer = setTimeout(renderEvaluation, 120);
@@ -106,6 +106,30 @@ function renderEvaluation() {
 }
 
 // ------------------------------------------------------------------ X lookup
+const TOKEN_KEY = "ogl.xToken";
+const savedToken = () => { try { return localStorage.getItem(TOKEN_KEY) || ""; } catch { return ""; } };
+
+function renderKeyState() {
+  const has = Boolean(savedToken());
+  $("k-state").textContent = has ? "已启用 · 不限次数" : "不限次数";
+  $("k-state").classList.toggle("on", has);
+}
+
+function idleStatus() {
+  const free = ctx.web.free_lookups_per_day ?? 5;
+  return savedToken()
+    ? "回车即可 · 使用你自己的 X API 密钥，不限次数"
+    : `回车即可 · 每天免费 ${free} 次新查询 · 查过的账号 ${ctx.web.cache_hours ?? 12} 小时内不计次`;
+}
+
+function quotaText(q) {
+  if (!q) return "";
+  if (q.plan === "cache") return "缓存 · 不计次";
+  if (q.plan === "byok") return "你的密钥";
+  if (q.plan === "free" && q.remaining !== undefined) return `今日免费还剩 ${q.remaining}/${q.per_day} 次`;
+  return "免费";
+}
+
 function setStatus(html, cls = "") {
   $("q-status").className = `quick-status ${cls}`;
   $("q-status").innerHTML = html;
@@ -127,10 +151,13 @@ async function lookupHandle(raw, briefOverride) {
   setStatus(`正在读取 @${R.esc(handle)} 的最近帖子…`);
   $("result").innerHTML = R.renderLoading(handle);
   try {
-    const res = await fetch(`${endpoint}/v1/x?handle=${encodeURIComponent(handle)}`);
+    const token = savedToken();
+    const res = await fetch(`${endpoint}/v1/x?handle=${encodeURIComponent(handle)}`,
+      token ? { headers: { "X-User-Token": token } } : undefined);
     const data = await res.json().catch(() => ({ ok: false, error: `HTTP ${res.status}` }));
     if (!data.ok) {
       const err = new Error(data.error || `HTTP ${res.status}`);
+      err.code = data.code;
       err.unconfigured = data.configured === false;
       throw err;
     }
@@ -140,13 +167,16 @@ async function lookupHandle(raw, briefOverride) {
     $("f-load").value = "";
     const brief = briefOverride || readInput().brief;
     writeInput(M.inputFromFetched(data, brief, Object.keys(ctx.pricing.language_multipliers)));
-    const when = data.cached ? "缓存" : "实时";
-    setStatus(`<b>@${R.esc(handle)}</b> · ${R.fmtNum(data.profile.followers)} 粉丝 · ${data.posts.length} 条帖子 · ${when}`, "ok");
+    setStatus(`<b>@${R.esc(handle)}</b> · ${R.fmtNum(data.profile.followers)} 粉丝 · ${data.posts.length} 条帖子 · ${quotaText(data.quota)}`, "ok");
     history.replaceState(null, "", `#/evaluate?h=${handle}`);
     state.lookedUp = handle;
   } catch (err) {
     setStatus(R.esc(err.message || "读取失败"), "err");
-    if (err.unconfigured) $("manual").open = true;
+    // out of free lookups (or the site has no token): offer the own-key option right there
+    if (["free_quota_exhausted", "global_quota_exhausted", "not_configured"].includes(err.code) || err.unconfigured) {
+      $("keybox").open = true;
+    }
+    if (err.unconfigured && !savedToken()) $("manual").open = true;
   } finally {
     state.loading = false;
     $("q-go").disabled = false;
@@ -235,7 +265,27 @@ async function init() {
   if (!web.fetch_endpoint) {
     setStatus("自动识别接口还没有配置 · 可以先在下方手动填写", "err");
     $("manual").open = true;
+  } else {
+    setStatus(idleStatus());
   }
+  renderKeyState();
+  $("a-free").textContent = `每人每天 ${web.free_lookups_per_day ?? 5} 次新查询，全站每天有总上限`;
+  $("k-save").addEventListener("click", () => {
+    const v = $("k-token").value.trim().replace(/^Bearer\s+/i, "");
+    if (v.length < 20) { toast("密钥看起来不完整"); return; }
+    try { localStorage.setItem(TOKEN_KEY, v); } catch { toast("浏览器不允许保存"); return; }
+    $("k-token").value = "";
+    renderKeyState();
+    setStatus(idleStatus());
+    toast("已保存，只存在这台设备上");
+  });
+  $("k-clear").addEventListener("click", (e) => {
+    e.preventDefault();
+    try { localStorage.removeItem(TOKEN_KEY); } catch { /* ignore */ }
+    renderKeyState();
+    setStatus(idleStatus());
+    toast("已清除");
+  });
   state.kols = kols;
   state.rows = M.libraryRows(kols, ctx);
   const pad2 = (n) => String(n).padStart(2, "0");
@@ -276,7 +326,7 @@ async function init() {
   $("btn-reset").addEventListener("click", () => {
     state.base = null; state.dirty = false; state.fetched = null; state.lookedUp = null; $("f-load").value = "";
     $("q-handle").value = "";
-    setStatus("回车即可 · 读取最近 10 条原创帖子 · 同一账号 12 小时内走缓存");
+    setStatus(idleStatus());
     history.replaceState(null, "", "#/evaluate");
     writeInput(M.emptyInput()); renderEvaluation();
   });

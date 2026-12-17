@@ -1,5 +1,7 @@
 {
   "note": "Web app settings. fetch_endpoint is the ogl-kol-fetch worker (see worker/). The Pages build overrides it with the OGL_FETCH_ENDPOINT repository variable; empty = auto-lookup disabled.",
   "fetch_endpoint": "",
-  "posts_per_lookup": 10
+  "posts_per_lookup": 10,
+  "free_lookups_per_day": 5,
+  "cache_hours": 12
 }

@@ -7,12 +7,15 @@
 // Why a worker: X's API needs a secret token and does not allow browser (CORS) calls.
 // The token lives only here (secret X_BEARER_TOKEN); the page never sees it.
 //
-// Cost guards (X API is pay-per-use, ≈ $0.06 per lookup: 1 user + 10 posts):
-//   - results cached for CACHE_TTL_SECONDS (default 12h): in KV if bound, else the edge Cache API
-//   - per-IP rate limit (RATE_LIMITER binding, 20/min)
-//   - global DAILY_LOOKUP_LIMIT of uncached lookups (default 200/day) — needs the KV binding
-//   - only ALLOWED_ORIGINS may call it from a browser
-//   - the hard cap: set a monthly spending limit in the X developer console
+// Plans (X API is pay-per-use, ≈ $0.06 per lookup: 1 user + 10 posts):
+//   - free:  FREE_LOOKUPS_PER_IP_PER_DAY new lookups per visitor per day (default 5), and at most
+//            DAILY_LOOKUP_LIMIT for the whole site (default 200), paid from the site's token.
+//            Counted in the Quota Durable Object; IPs are stored only as salted hashes.
+//   - byok:  the visitor sends their own X token in the X-User-Token header. No quota; the token is
+//            used for that one request and never stored or logged.
+//   - cache: lookups served from the 12h cache are free and never counted.
+// Other guards: per-IP rate limit (RATE_LIMITER, 20/min), ALLOWED_ORIGINS, and — the hard cap —
+// a monthly spending limit set in the X developer console.
 
 const HANDLE_RE = /^[A-Za-z0-9_]{1,15}$/;
 const X_API = "https://api.x.com/2";
@@ -71,7 +74,7 @@ function corsHeaders(origin, env) {
   return {
     "Access-Control-Allow-Origin": ok ? origin : allowed[0] || "null",
     "Access-Control-Allow-Methods": "GET, OPTIONS",
-    "Access-Control-Allow-Headers": "Content-Type",
+    "Access-Control-Allow-Headers": "Content-Type, X-User-Token",
     "Vary": "Origin",
   };
 }
@@ -83,25 +86,69 @@ function json(body, status, headers) {
   });
 }
 
-async function xGet(path, env) {
-  const res = await fetch(`${X_API}${path}`, { headers: { Authorization: `Bearer ${env.X_BEARER_TOKEN}` } });
+async function xGet(path, token) {
+  const res = await fetch(`${X_API}${path}`, { headers: { Authorization: `Bearer ${token}` } });
   const body = await res.json().catch(() => ({}));
   return { status: res.status, body };
 }
 
-async function lookup(handle, env) {
-  const u = await xGet(`/users/by/username/${handle}?user.fields=public_metrics,created_at,description,verified,protected,profile_image_url`, env);
+async function lookup(handle, token, own) {
+  const u = await xGet(`/users/by/username/${handle}?user.fields=public_metrics,created_at,description,verified,protected,profile_image_url`, token);
   if (u.status === 429) return { error: "X API 限流，请稍后再试", status: 429 };
-  if (u.status === 401 || u.status === 403) return { error: "X API 密钥无效或额度不足", status: 502 };
+  if (u.status === 401 || u.status === 403 || u.status === 402) {
+    return { error: own ? "你的 X API 密钥无效或额度不足" : "本站的 X API 额度暂时用完了，可以使用自己的密钥", status: own ? 401 : 502 };
+  }
   if (!u.body.data) return { error: `找不到账号 @${handle}`, status: 404 };
   const user = u.body.data;
   if (user.protected) return { ...normalizeX(user, []), note: "受保护账号，无法读取帖子" };
-  const t = await xGet(`/users/${user.id}/tweets?max_results=${POSTS_WANTED}&exclude=retweets,replies&tweet.fields=public_metrics,created_at,note_tweet,conversation_id,lang`, env);
+  const t = await xGet(`/users/${user.id}/tweets?max_results=${POSTS_WANTED}&exclude=retweets,replies&tweet.fields=public_metrics,created_at,note_tweet,conversation_id,lang`, token);
   if (t.status !== 200 && !t.body.data) return { error: "读取帖子失败", status: 502 };
   return normalizeX(user, t.body.data || []);
 }
 
 const today = () => new Date().toISOString().slice(0, 10);
+
+// ------------------------------------------------------------ free-plan quota (Durable Object)
+// One instance holds today's counters; a Durable Object runs requests one at a time, so the
+// check-and-increment cannot race. Yesterday's counters are dropped on the first call of a day.
+export class Quota {
+  constructor(state) { this.storage = state.storage; }
+
+  async fetch(request) {
+    const { op, ip, perIp, global } = await request.json();
+    const day = today();
+    if ((await this.storage.get("day")) !== day) {
+      await this.storage.deleteAll();
+      await this.storage.put("day", day);
+    }
+    const ik = `ip:${ip}`;
+    const g = (await this.storage.get("global")) || 0;
+    const i = (await this.storage.get(ik)) || 0;
+    if (op === "refund") {
+      await this.storage.put({ global: Math.max(0, g - 1), [ik]: Math.max(0, i - 1) });
+      return Response.json({ ok: true, ipUsed: Math.max(0, i - 1) });
+    }
+    if (op === "peek") return Response.json({ ok: true, ipUsed: i, globalUsed: g });
+    if (g >= global) return Response.json({ ok: false, reason: "global", ipUsed: i });
+    if (i >= perIp) return Response.json({ ok: false, reason: "ip", ipUsed: i });
+    await this.storage.put({ global: g + 1, [ik]: i + 1 });
+    return Response.json({ ok: true, ipUsed: i + 1, globalUsed: g + 1 });
+  }
+}
+
+async function hashIp(ip, salt) {
+  const data = new TextEncoder().encode(`${salt}:${ip}`);
+  const digest = await crypto.subtle.digest("SHA-256", data);
+  return [...new Uint8Array(digest)].slice(0, 12).map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+async function quotaCall(env, body) {
+  const stub = env.QUOTA.get(env.QUOTA.idFromName("daily"));
+  const res = await stub.fetch("https://quota.internal/", { method: "POST", body: JSON.stringify(body) });
+  return res.json();
+}
+
+const TOKEN_RE = /^[A-Za-z0-9%._~+/=-]{20,400}$/;
 
 // Cache: KV when bound (global), otherwise the edge Cache API (per data centre).
 const edgeCache = () => (typeof caches !== "undefined" && caches.default ? caches.default : null);
@@ -132,7 +179,11 @@ export default {
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
     if (request.method !== "GET") return json({ ok: false, error: "method not allowed" }, 405, cors);
 
-    if (url.pathname === "/health") return json({ ok: true, configured: Boolean(env.X_BEARER_TOKEN) }, 200, cors);
+    const perIp = Number(env.FREE_LOOKUPS_PER_IP_PER_DAY || 5);
+    const globalLimit = Number(env.DAILY_LOOKUP_LIMIT || 200);
+    if (url.pathname === "/health") {
+      return json({ ok: true, configured: Boolean(env.X_BEARER_TOKEN), free_per_day: perIp }, 200, cors);
+    }
     if (url.pathname !== "/v1/x") return json({ ok: false, error: "not found" }, 404, cors);
 
     const allowed = String(env.ALLOWED_ORIGINS || "").split(",").map((s) => s.trim()).filter(Boolean);
@@ -144,30 +195,48 @@ export default {
     const ttl = Number(env.CACHE_TTL_SECONDS || 43200);
     const key = `x:${handle}`;
     const hit = await cacheGet(env, key);
-    if (hit) return json({ ok: true, cached: true, ...hit }, 200, cors);
+    if (hit) return json({ ok: true, cached: true, ...hit, quota: { plan: "cache" } }, 200, cors);
 
-    if (!env.X_BEARER_TOKEN) return json({ ok: false, error: "接口还没配置 X API 密钥（X_BEARER_TOKEN）", configured: false }, 503, cors);
+    const userToken = (request.headers.get("X-User-Token") || "").trim().replace(/^Bearer\s+/i, "");
+    if (userToken && !TOKEN_RE.test(userToken)) return json({ ok: false, error: "X API 密钥格式不对" }, 400, cors);
+    const own = Boolean(userToken);
+    const token = userToken || env.X_BEARER_TOKEN;
+    if (!token) {
+      return json({ ok: false, error: "本站还没配置 X API 密钥，可以使用自己的密钥", configured: false, code: "not_configured" }, 503, cors);
+    }
 
+    const ip = request.headers.get("CF-Connecting-IP") || "unknown";
     if (env.RATE_LIMITER) {
-      const ip = request.headers.get("CF-Connecting-IP") || "unknown";
       const { success } = await env.RATE_LIMITER.limit({ key: ip });
       if (!success) return json({ ok: false, error: "请求太频繁，请一分钟后再试" }, 429, cors);
     }
 
-    const limit = Number(env.DAILY_LOOKUP_LIMIT || 200);
-    const counterKey = `count:${today()}`;
-    let used = 0;
-    if (env.KV) {
-      used = Number(await env.KV.get(counterKey)) || 0;
-      if (used >= limit) return json({ ok: false, error: "今日查询额度已用完，明天再试（缓存过的账号仍可查询）" }, 429, cors);
+    let quota = { plan: own ? "byok" : "free", per_day: perIp };
+    let ipHash = null;
+    if (!own && env.QUOTA) {
+      ipHash = await hashIp(ip, env.IP_SALT || "ogl");
+      const q = await quotaCall(env, { op: "consume", ip: ipHash, perIp, global: globalLimit });
+      if (!q.ok) {
+        const msg = q.reason === "ip"
+          ? `今天的 ${perIp} 次免费查询已用完。明天再来，或者使用自己的 X API 密钥（不限次数）`
+          : "全站今天的免费额度已用完。明天再来，或者使用自己的 X API 密钥";
+        return json({ ok: false, error: msg, code: q.reason === "ip" ? "free_quota_exhausted" : "global_quota_exhausted",
+          quota: { plan: "free", per_day: perIp, remaining: 0 } }, 429, cors);
+      }
+      quota = { plan: "free", per_day: perIp, remaining: Math.max(0, perIp - q.ipUsed) };
     }
 
-    const result = await lookup(handle, env);
-    if (result.error) return json({ ok: false, error: result.error }, result.status || 502, cors);
+    const result = await lookup(handle, token, own);
+    if (result.error) {
+      if (ipHash) {
+        const r = await quotaCall(env, { op: "refund", ip: ipHash });
+        quota.remaining = Math.max(0, perIp - r.ipUsed);
+      }
+      return json({ ok: false, error: result.error, quota }, result.status || 502, cors);
+    }
 
     const payload = { source: "x-api", fetched_at: new Date().toISOString(), ...result };
-    if (env.KV) await env.KV.put(counterKey, String(used + 1), { expirationTtl: 172800 });
     await cachePut(env, key, payload, ttl);
-    return json({ ok: true, cached: false, ...payload }, 200, cors);
+    return json({ ok: true, cached: false, ...payload, quota }, 200, cors);
   },
 };
