@@ -4,7 +4,10 @@
   "name": "ogl-kol-fetch",
   "main": "src/index.mjs",
   "compatibility_date": "2026-12-09",
-  "workers_dev": true,
+  // Served on a custom domain; change or remove "routes" when you deploy your own copy.
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [{ "pattern": "kol-api.marcuszheng.org", "custom_domain": true }],
   "vars": {
     "ALLOWED_ORIGINS": "https://mrzzz-cyber.github.io,http://127.0.0.1:8000,http://localhost:8000",
     "CACHE_TTL_SECONDS": "43200",
