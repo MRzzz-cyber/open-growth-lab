@@ -201,6 +201,44 @@ export function renderLibraryRows(rows, tax) {
   }).join("");
 }
 
+// ---------------------------------------------------------------- history
+export function timeAgo(iso, now = Date.now()) {
+  const s = Math.max(0, (now - Date.parse(iso)) / 1000);
+  if (!Number.isFinite(s)) return "—";
+  if (s < 60) return "刚刚";
+  if (s < 3600) return `${Math.floor(s / 60)} 分钟前`;
+  if (s < 86400) return `${Math.floor(s / 3600)} 小时前`;
+  if (s < 86400 * 30) return `${Math.floor(s / 86400)} 天前`;
+  return String(iso).slice(0, 10);
+}
+
+export function renderHistoryRows(list, now = Date.now()) {
+  if (!list.length) {
+    return `<tr><td colspan="8" class="muted center">还没有记录。去「权重评估」输入一个 X 账号，识别结果会自动保存在这里。</td></tr>`;
+  }
+  return list.map((e) => `<tr>
+      <td>${e.grade ? gradeBadge(e.grade, e.score) : "—"}
+        ${e.coverage !== null && e.coverage !== undefined ? `<span class="coverage ${e.coverage < 0.7 ? "low" : ""}">数据 ${pct(e.coverage)}</span>` : ""}</td>
+      <td><b>${esc(e.name)}</b><span class="sub">@${esc(e.handle)}</span></td>
+      <td class="num">${fmtNum(e.followers)}</td>
+      <td>${esc(e.archetype_label || "—")}<span class="sub">${esc((e.topics || []).join(" / "))}</span></td>
+      <td><span class="${e.verdict === "skip" ? "alert" : e.verdict === "go" ? "" : "marked"}">${esc(e.verdict_text)}</span></td>
+      <td class="num">${e.pick ? `${usd(e.pick.mid)}<span class="sub">${esc(e.pick.label)}</span>` : "—"}</td>
+      <td class="small" title="${esc(e.saved_at)}">${esc(timeAgo(e.saved_at, now))}<span class="sub">数据 ${esc(timeAgo(e.fetched_at, now))}</span></td>
+      <td class="num nowrap">
+        <button class="btn small" data-open="${esc(e.handle)}" title="用保存的数据重新计算，不调用 X">查看</button>
+        <button class="btn small" data-refresh="${esc(e.handle)}" title="重新读取最新帖子（可能计次）">刷新</button>
+        <button class="btn small ghost-x" data-del="${esc(e.handle)}" title="删除" aria-label="删除 @${esc(e.handle)}">×</button>
+      </td>
+    </tr>`).join("");
+}
+
+export function renderRecent(list, n = 5) {
+  const items = list.slice(0, n);
+  if (!items.length) return "";
+  return `最近：${items.map((e) => `<a href="#" data-recent="${esc(e.handle)}">@${esc(e.handle)}</a>`).join(" · ")}`;
+}
+
 // ---------------------------------------------------------------- rate card
 export function renderRateCard(platform, rows, tiers, ccfg, pcfg, tax) {
   const head = `<tr><th>形式</th>${tiers.map(([t]) => `<th class="num">${esc(t)}</th>`).join("")}</tr>`;

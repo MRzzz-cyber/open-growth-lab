@@ -145,6 +145,14 @@ details[open] summary { margin-bottom: 12px; }
 .quick-status.err { color: var(--taste-alert); }
 .quick-status.ok { color: var(--taste-ink-body); }
 .quick-status.ok b { background: var(--marker); color: #161616; font-weight: 400; padding: 0 2px; }
+.quick-recent { margin: 4px 0 0; font: 10px/1.7 var(--taste-mono); color: var(--taste-ink-faint); }
+.quick-recent a { color: var(--taste-ink-soft); }
+.quick-recent a:hover { color: #111; text-decoration: underline; text-underline-offset: 2px; }
+.quick-recent:empty { display: none; }
+.nowrap { white-space: nowrap; }
+td.nowrap .btn + .btn { margin-left: 4px; }
+.btn.ghost-x { border-color: transparent; color: var(--taste-ink-faint); padding-left: 6px; padding-right: 6px; }
+.btn.ghost-x:hover { color: var(--taste-alert); border-color: transparent; }
 .keybox { margin-top: 10px; padding-top: 0; border-top: 0; }
 .keybox summary { font-size: 11px; color: var(--taste-ink-soft); }
 .keybox summary::after { content: none; }

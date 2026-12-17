@@ -2,10 +2,11 @@
 import * as K from "./kolkit.js";
 import * as M from "./model.js";
 import * as R from "./render.js";
+import * as H from "./history.js";
 
 const $ = (id) => document.getElementById(id);
 const ctx = {};
-const state = { base: null, dirty: false, kols: [], rows: [] };
+const state = { base: null, dirty: false, kols: [], rows: [], history: [] };
 
 async function loadJSON(path) {
   const res = await fetch(path, { cache: "no-cache" });
@@ -99,6 +100,7 @@ function renderEvaluation() {
     const f = fetchedFor(input);
     $("result").innerHTML = R.renderResult({ report, kol, quotes, tax: ctx.tax, wcfg: ctx.weight,
       posts: f ? R.renderPosts(f, ctx.tax) : "" });
+    if (f) saveHistory(H.upsert(state.history, H.makeEntry(f, report, kol, ctx.tax)));
   } catch (err) {
     $("result").innerHTML = `<div class="card error">计算出错：${R.esc(err.message)}</div>`;
     console.error(err);
@@ -124,6 +126,7 @@ function idleStatus() {
 
 function quotaText(q) {
   if (!q) return "";
+  if (q.plan === "history") return "历史记录 · 不计次";
   if (q.plan === "cache") return "缓存 · 不计次";
   if (q.plan === "byok") return "你的密钥";
   if (q.plan === "free" && q.remaining !== undefined) return `今日免费还剩 ${q.remaining}/${q.per_day} 次`;
@@ -133,6 +136,54 @@ function quotaText(q) {
 function setStatus(html, cls = "") {
   $("q-status").className = `quick-status ${cls}`;
   $("q-status").innerHTML = html;
+}
+
+// ------------------------------------------------------------------ history (this browser only)
+function loadHistory() {
+  try { state.history = H.parse(localStorage.getItem(H.HISTORY_KEY)); } catch { state.history = []; }
+}
+
+function saveHistory(list) {
+  state.history = list;
+  try { localStorage.setItem(H.HISTORY_KEY, H.serialize(list)); } catch { /* storage full or disabled */ }
+  renderHistoryChrome();
+}
+
+function renderHistoryChrome() {
+  $("n-history").textContent = String(state.history.length).padStart(2, "0");
+  $("q-recent").innerHTML = R.renderRecent(state.history);
+  if (!$("tab-history").hidden) renderHistory();
+}
+
+function renderHistory() {
+  const rows = H.filterSort(state.history, { q: $("h-q").value, sort: $("h-sort").value });
+  $("h-rows").innerHTML = R.renderHistoryRows(rows);
+}
+
+// show the evaluate tab for a handle without triggering a new lookup
+function goEvaluate(handle) {
+  state.lookedUp = handle;
+  history.replaceState(null, "", `#/evaluate?h=${handle}`);
+  route();
+}
+
+function openFromHistory(handle) {
+  const e = state.history.find((x) => x.handle === handle);
+  if (!e) return;
+  goEvaluate(handle);
+  state.fetched = { ...e.data, ok: true, cached: true, quota: { plan: "history" } };
+  state.base = null;
+  state.dirty = false;
+  $("f-load").value = "";
+  $("q-handle").value = `@${handle}`;
+  writeInput(M.inputFromFetched(e.data, readInput().brief, Object.keys(ctx.pricing.language_multipliers)));
+  setStatus(`<b>@${R.esc(handle)}</b> · ${R.fmtNum(e.followers)} 粉丝 · 历史记录 · 数据读取于 ${R.esc(R.timeAgo(e.fetched_at))} · 不计次`, "ok");
+  renderEvaluation();
+}
+
+function refreshFromHistory(handle) {
+  goEvaluate(handle);
+  lookupHandle(handle);
 }
 
 async function lookupHandle(raw, briefOverride) {
@@ -228,10 +279,11 @@ function renderAbout() {
 // ------------------------------------------------------------------ routing
 function route() {
   const [path, query] = location.hash.replace(/^#\/?/, "").split("?");
-  const tab = ["evaluate", "library", "ratecard", "about"].includes(path) ? path : "evaluate";
+  const tab = ["evaluate", "library", "history", "ratecard", "about"].includes(path) ? path : "evaluate";
   document.querySelectorAll(".tab").forEach((s) => { s.hidden = s.id !== `tab-${tab}`; });
   document.querySelectorAll("nav a[data-tab]").forEach((a) => a.classList.toggle("active", a.dataset.tab === tab));
   window.scrollTo(0, 0);
+  if (tab === "history") renderHistory();
   const params = new URLSearchParams(query || "");
   const h = params.get("h");
   if (tab === "evaluate" && h && M.normalizeHandle(h) !== state.lookedUp) {
@@ -368,6 +420,41 @@ async function init() {
     location.hash = "#/evaluate";
   });
   $("r-platform").addEventListener("change", renderRateCard);
+
+  // history
+  $("h-q").addEventListener("input", renderHistory);
+  $("h-sort").addEventListener("change", renderHistory);
+  $("h-rows").addEventListener("click", (e) => {
+    const b = e.target.closest("button");
+    if (!b) return;
+    if (b.dataset.open) openFromHistory(b.dataset.open);
+    else if (b.dataset.refresh) refreshFromHistory(b.dataset.refresh);
+    else if (b.dataset.del) { saveHistory(H.remove(state.history, b.dataset.del)); toast(`已删除 @${b.dataset.del}`); }
+  });
+  $("q-recent").addEventListener("click", (e) => {
+    const a = e.target.closest("[data-recent]");
+    if (!a) return;
+    e.preventDefault();
+    openFromHistory(a.dataset.recent);
+  });
+  $("h-export").addEventListener("click", () => {
+    if (!state.history.length) { toast("还没有记录"); return; }
+    const rows = H.filterSort(state.history, { q: $("h-q").value, sort: $("h-sort").value });
+    const blob = new Blob([H.toCsv(rows)], { type: "text/csv;charset=utf-8" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `kol-history-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  });
+  $("h-clear").addEventListener("click", () => {
+    if (!state.history.length) return;
+    if (!confirm(`清空全部 ${state.history.length} 条历史记录？此操作不可恢复。`)) return;
+    saveHistory([]);
+    toast("已清空");
+  });
+  loadHistory();
+  renderHistoryChrome();
 
   renderLibrary();
   renderRateCard();

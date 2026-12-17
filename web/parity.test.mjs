@@ -134,5 +134,31 @@ for (const [bio, want] of [["DeFi researcher, threads weekly", "researcher"], ["
 check(K.refineArchetype("generalist", "DeFi analyst") === "researcher" && K.refineArchetype("trader", "DeFi analyst") === "trader", "refineArchetype only overrides generic");
 check(M.buildKol({ ...fin, posts: "gm\nhello" }, null, ctx).archetype === "researcher", "bio refines a generic archetype");
 
+// ---------------------------------------------------------------- history (browser-local)
+{
+  const H = await import("./history.js");
+  const fe2 = M.evaluate(fk, "x", {}, ctx);
+  const e1 = H.makeEntry(fetched, fe2.report, fk, ctx.tax, "2026-12-17T10:00:00Z");
+  check(e1.handle === "example_defi" && e1.grade && e1.pick && e1.data.posts.length === 8, "history entry has summary + raw data");
+  let list = H.upsert([], e1);
+  list = H.upsert(list, { ...e1, handle: "other", saved_at: "2026-12-17T11:00:00Z" });
+  list = H.upsert(list, { ...e1, saved_at: "2026-12-17T12:00:00Z" });
+  check(list.length === 2 && list[0].handle === "example_defi", "upsert dedupes and moves to front");
+  check(list[0].first_saved_at === "2026-12-17T10:00:00Z", "upsert keeps first lookup time");
+  check(H.upsert(list, { ...e1, handle: "x3" }, 2).length === 2, "history capped");
+  check(H.remove(list, "other").length === 1, "remove");
+  check(H.parse(H.serialize(list)).length === 2 && H.parse("not json").length === 0, "serialize/parse round-trip");
+  check(H.parse(H.serialize(list, 10)).length === 1, "serialize trims to budget");
+  check(H.filterSort(list, { q: "other" }).length === 1, "history search");
+  const csv = H.toCsv(list);
+  check(csv.startsWith("\ufeff") && csv.split("\n").length === 4 && csv.includes("@example_defi"), "history csv");
+  const reopened = M.buildKol(M.inputFromFetched(e1.data, M.emptyInput().brief, Object.keys(ctx.pricing.language_multipliers)), null, ctx);
+  check(M.evaluate(reopened, "x", {}, ctx).report.weight.score === fe2.report.weight.score, "reopening from history reproduces the score offline");
+  const hhtml = R.renderHistoryRows(list, Date.parse("2026-12-17T13:00:00Z"));
+  check(hhtml.includes("data-open=\"example_defi\"") && hhtml.includes("1 小时前") && !hhtml.includes("undefined"), "render history rows");
+  check(R.renderHistoryRows([]).includes("还没有记录"), "render empty history");
+  check(R.renderRecent(list).includes("data-recent"), "render recent");
+}
+
 console.log(`${checks - failures}/${checks} checks passed`);
 process.exit(failures ? 1 : 0);

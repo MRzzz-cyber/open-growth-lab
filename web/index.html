@@ -17,6 +17,7 @@
     <nav class="index" aria-label="页面">
       <a href="#/evaluate" data-tab="evaluate"><span>权重评估</span><small id="n-dims">05</small></a>
       <a href="#/library" data-tab="library"><span>KOL 库</span><small id="n-kols">00</small></a>
+      <a href="#/history" data-tab="history"><span>历史记录</span><small id="n-history">00</small></a>
       <a href="#/ratecard" data-tab="ratecard"><span>报价参考</span><small id="n-platforms">00</small></a>
       <a href="#/about" data-tab="about"><span>方法说明</span><small>↗</small></a>
     </nav>
@@ -46,6 +47,7 @@
               <button type="button" id="q-go" class="btn ink">识别</button>
             </div>
             <p id="q-status" class="quick-status">回车即可 · 读取最近 10 条原创帖子</p>
+            <p id="q-recent" class="quick-recent"></p>
             <details id="keybox" class="keybox">
               <summary>使用自己的 X API 密钥 <em id="k-state">不限次数</em></summary>
               <div class="quick-row">
@@ -160,6 +162,30 @@
     </section>
 
     <!-- ============================== rate card -->
+    <!-- ============================== history -->
+    <section id="tab-history" class="tab" hidden>
+      <header class="page-head">
+        <div class="eyebrow">History · This browser only</div>
+        <h1>历史记录 <span>— 查询过的 KOL</span></h1>
+        <p>每次识别成功都会自动保存，最多 100 个。点「查看」会用当时保存的数据重新计算，不调用 X、不计次；点「刷新」会重新读取最新帖子。记录只存在这台设备的浏览器里，不会上传。</p>
+      </header>
+      <div class="card filters">
+        <input id="h-q" type="search" placeholder="搜索：账号、名称、类型、话题、结论">
+        <select id="h-sort">
+          <option value="recent">最近查询</option><option value="score">权重最高</option>
+          <option value="followers">粉丝最多</option><option value="price">报价最高</option>
+        </select>
+        <button type="button" id="h-export" class="btn">导出 CSV</button>
+        <button type="button" id="h-clear" class="btn">清空</button>
+      </div>
+      <div class="card table-wrap">
+        <table class="library">
+          <thead><tr><th>权重</th><th>KOL</th><th class="num">粉丝</th><th>类型 / 话题</th><th>结论</th><th class="num">首选报价</th><th>查询时间</th><th></th></tr></thead>
+          <tbody id="h-rows"></tbody>
+        </table>
+      </div>
+    </section>
+
     <section id="tab-ratecard" class="tab" hidden>
       <header class="page-head">
         <div class="eyebrow">Rate card · Collab matrix</div>
