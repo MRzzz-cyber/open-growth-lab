@@ -255,6 +255,27 @@ def rate_card_md(cfg, tax, ccfg):
         f"工具开发者额外 ×{ccfg.get('tool_builder_multiplier', 1.0)}。",
         "",
     ]
+    role_floors = ccfg.get("role_floors", {})
+    if role_floors:
+        cids_rf = list(ccfg["collab_types"])
+        lines += [
+            "## 身份报价下限",
+            "",
+            "简介写明在某个 @项目 担任 DevRel、创始人、核心成员等职位的账号（15 万粉以下）归为“项目方成员”，"
+            "价值来自身份和生态资源而不是曝光，所以报价有按身份设定的下限，与粉丝数无关。下限为判断值，待成交价校准。",
+            "",
+            "| 类型 | 单项下限 | " + " | ".join(ccfg["collab_types"][c]["label"] for c in cids_rf) + " |",
+            "|---|---|" + "---|" * len(cids_rf),
+        ]
+        for arch, floors in role_floors.items():
+            cells = []
+            for c in cids_rf:
+                f = floors.get(c)
+                per = " / 月" if f and ccfg["collab_types"][c].get("per_month") else ""
+                cells.append(f"{_fmt_usd(f[0])}–{_fmt_usd(f[1])}{per}" if f else "—")
+            unit = cfg.get("archetype_min_price_usd", {}).get(arch)
+            lines.append(f"| {ccfg['archetypes'][arch]['label']} | {_fmt_usd(unit) if unit else '—'} | " + " | ".join(cells) + " |")
+        lines.append("")
     lines += ["## 赛道系数", "", "| 赛道 | 系数 |", "|---|---|"]
     for t, m in sorted(cfg.get("niche_multipliers", {}).items(), key=lambda kv: -kv[1]):
         lines.append(f"| {tax.label(t)} (`{t}`) | ×{m} |")
