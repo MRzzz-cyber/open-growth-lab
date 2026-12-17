@@ -1,4 +1,4 @@
-﻿# Open Growth Lab 🧪
+# Open Growth Lab 🧪
 
 > 开源的 Web3 社区增长工具箱：**KOL 识别 / 匹配 / 报价** + **增长活动手册** + **实验与评测**。
 > An open-source toolkit for Web3 community growth: KOL profiling, matching & pricing, growth playbooks, experiments and reviews.
@@ -131,6 +131,7 @@ ROI 估算：曝光（优先用实测的曝光/粉丝比）→ 点击 → 激活
 | 表 | 说明 |
 |---|---|
 | [docs/RATE_CARD.md](docs/RATE_CARD.md) | **报价参考表**：平台 × 形式 × 粉丝量级的价格区间、合作方式 × KOL 类型矩阵、各项系数 |
+| [docs/PRICING_METHODOLOGY.md](docs/PRICING_METHODOLOGY.md) | **报价依据**：每个参数怎么算、有没有依据、和公开市场数据（Oznaka、Transformer）的对比、校准路线 |
 | [docs/kol_index.csv](docs/kol_index.csv) | **KOL 索引表**：一行对应一个 KOL 的一个平台账号，包括类型、话题、关键词、质量分、单帖报价、默认合作方式报价、未披露收款计数。GitHub 上可以直接搜索，也能用 Excel 打开 |
 
 两张表都由 `kolkit export` 从 `data/` 和 `config/` 生成，CI 会检查是否已同步。
