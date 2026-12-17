@@ -82,8 +82,8 @@ export function renderVerdict(r) {
   let body = "";
   if (q) {
     const figures = [
-      stat(`${usd(q.low)}–${usd(q.high).slice(1)}`, "报价区间"),
-      stat(usd(q.mid), `中位 · 可信度 ${q.confidence}`),
+      stat(q.high >= 10000 ? `${usdShort(q.low)}–${usdShort(q.high).slice(1)}` : `${usd(q.low)}–${usd(q.high).slice(1)}`, "报价区间"),
+      stat(q.mid >= 100000 ? usdShort(q.mid) : usd(q.mid), `中位 · 可信度 ${q.confidence}`),
     ];
     if (r.target_price_usd) figures.push(stat(`<span class="marked">${usd(r.target_price_usd)}</span>`, "建议还价"));
     if (q.per_month_mid) figures.push(stat(usd(q.per_month_mid), `月均 × ${q.months} 月`));

@@ -69,6 +69,23 @@ class KolkitTest(unittest.TestCase):
         self.assertLess(bad_score, score)
         self.assertGreaterEqual(len(bad_flags), 2)
 
+    def test_benchmarks_scale_with_size(self):
+        from kolkit.pricing import benchmarks_for
+        small = benchmarks_for(self.cfg, "x", 1_000)
+        big = benchmarks_for(self.cfg, "x", 7_900_000)
+        self.assertGreater(small["view_rate"], big["view_rate"])
+        self.assertEqual(small["reply_ratio"], big["reply_ratio"])  # only rates scale
+        # a top account with 0.3% view rate is normal at 7.9M followers, not "bought followers"
+        mega = {"engagement_rate": 0.0002, "view_rate": 0.003, "reply_ratio": 0.08,
+                "top10pct_engagement_share": 0.3, "sponsored_ratio": 0}
+        score, flags = quality_score(mega, big)
+        self.assertFalse([f for f in flags if "买粉" in f or "粉丝质量" in f], flags)
+        self.assertGreaterEqual(score, 50)
+        # but a truly dead audience is still flagged
+        dead = dict(mega, view_rate=0.0002, engagement_rate=0.00001)
+        _, dead_flags = quality_score(dead, big)
+        self.assertGreaterEqual(len(dead_flags), 2)
+
     def test_price(self):
         kol = load_json(ROOT / "data/kols/_example-defi-researcher.json")
         q = estimate_price(kol, "x", "thread", self.cfg)

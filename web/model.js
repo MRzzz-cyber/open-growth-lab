@@ -130,7 +130,7 @@ export function buildKol(input, base, ctx) {
   if (isNum(input.sponsored)) metrics.sponsored_ratio = Number(input.sponsored) / 100;
   if (isNum(input.bot)) metrics.bot_suspect_ratio = Number(input.bot) / 100;
 
-  const bench = ctx.pricing.benchmarks[p] || ctx.pricing.benchmarks.default;
+  const bench = K.benchmarksFor(ctx.pricing, p, followers);
   const quality = {};
   if (metrics.engagement_rate !== undefined && metrics.engagement_rate !== null) {
     const [score, flags] = K.qualityScore(metrics, bench);

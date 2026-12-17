@@ -10,7 +10,7 @@ from .export import build_web, kol_index_rows, rate_card_md, write_index_csv
 from .io import (CONFIG_DIR, ROOT, load_collab, load_funnel, load_json, load_jsonl, load_kols,
                  load_pricing, load_weight, save_json)
 from .match import match
-from .pricing import estimate_price
+from .pricing import benchmarks_for, estimate_price
 from .quality import engagement_metrics, quality_score
 from .report import analyze, render_md
 from .search import search
@@ -37,7 +37,7 @@ def cmd_profile(a):
             bot = kol.get("metrics", {}).get(a.platform, {}).get("bot_suspect_ratio")
             if bot is not None:
                 metrics["bot_suspect_ratio"] = bot
-        bench = cfg["benchmarks"].get(a.platform, cfg["benchmarks"]["default"])
+        bench = benchmarks_for(cfg, a.platform, followers)
         score, flags = quality_score(metrics, bench)
         out["metrics"] = metrics
         out["quality"] = {"score": score, "flags": flags}

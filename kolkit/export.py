@@ -100,7 +100,8 @@ def _parity_fixture(kols, tax, cfg, ccfg, funnel, wcfg):
 
     posts = load_jsonl(ROOT / "examples/posts/example-defi-researcher.jsonl")
     metrics = engagement_metrics(posts, 85000)
-    score, flags = quality_score(metrics, cfg["benchmarks"]["x"])
+    from .pricing import benchmarks_for
+    score, flags = quality_score(metrics, benchmarks_for(cfg, "x", 85000))
     brief = load_json(ROOT / "examples/briefs/l2-mainnet-launch.json")
     reports = {}
     for k in kols:

@@ -49,7 +49,7 @@ check(JSON.stringify(prof.keywords) === JSON.stringify(fixture.profile.keywords)
 for (const [k, v] of Object.entries(fixture.profile.style)) near(prof.style[k], v, 0.001, `style ${k}`);
 const metrics = K.engagementMetrics(posts, fixture.followers);
 for (const [k, v] of Object.entries(fixture.metrics)) near(metrics[k], v, Math.max(1e-4, Math.abs(v) * 1e-3), `metric ${k}`);
-const [qs, qflags] = K.qualityScore(metrics, ctx.pricing.benchmarks.x);
+const [qs, qflags] = K.qualityScore(metrics, K.benchmarksFor(ctx.pricing, "x", fixture.followers));
 near(qs, fixture.quality.score, 0.15, "quality score");
 check(qflags.length === fixture.quality.flags.length, "quality flags count");
 

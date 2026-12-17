@@ -220,6 +220,17 @@ export function qualityScore(metrics, bench) {
 }
 
 // ---------------------------------------------------------------- pricing
+/** Platform benchmarks scaled to account size (mirrors kolkit/pricing.py benchmarks_for). */
+export function benchmarksFor(cfg, platform, followers) {
+  const bench = { ...(cfg.benchmarks[platform] || cfg.benchmarks.default) };
+  const s = cfg.benchmark_size_scaling;
+  if (s && followers) {
+    const factor = clamp((followers / s.reference_followers) ** -s.elasticity, s.min_factor, s.max_factor);
+    for (const k of ["engagement_rate", "view_rate"]) bench[k] = bench[k] * factor;
+  }
+  return bench;
+}
+
 export function nicheMultiplier(topics, cfg) {
   const table = cfg.niche_multipliers || {};
   const entries = Object.entries(topics || {});
@@ -249,6 +260,7 @@ export function estimatePrice(kol, platform, fmt, cfg) {
   const followers = acct.followers;
   const [rateLo, rateHi] = pcfg.formats[fmt];
   const metrics = (kol.metrics || {})[platform] || {};
+  // unscaled on purpose; see kolkit/pricing.py
   const bench = cfg.benchmarks[platform] || cfg.benchmarks.default;
   const mNiche = nicheMultiplier(kol.topics || {}, cfg);
   const mEng = engagementMultiplier(metrics.engagement_rate, bench.engagement_rate, cfg);

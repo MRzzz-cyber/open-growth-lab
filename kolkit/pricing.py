@@ -15,6 +15,18 @@ def _clamp(x, lo, hi):
     return max(lo, min(hi, x))
 
 
+def benchmarks_for(cfg, platform, followers=None):
+    """Platform benchmarks, scaled to the account's size (big accounts naturally get lower rates)."""
+    bench = dict(cfg["benchmarks"].get(platform, cfg["benchmarks"]["default"]))
+    s = cfg.get("benchmark_size_scaling")
+    if s and followers:
+        factor = (followers / s["reference_followers"]) ** -s["elasticity"]
+        factor = _clamp(factor, s["min_factor"], s["max_factor"])
+        for k in ("engagement_rate", "view_rate"):
+            bench[k] = bench[k] * factor
+    return bench
+
+
 def niche_multiplier(topics, cfg):
     table = cfg.get("niche_multipliers", {})
     if not topics:
@@ -50,6 +62,9 @@ def estimate_price(kol, platform, fmt, cfg):
     followers = acct["followers"]
     rate_lo, rate_hi = pcfg["formats"][fmt]
     metrics = kol.get("metrics", {}).get(platform, {})
+    # Pricing keeps the unscaled benchmark: per-1k rates already grow linearly with followers, and the
+    # engagement multiplier is what tempers that for big, low-engagement accounts. Size-scaled
+    # benchmarks are for the quality score only.
     bench = cfg["benchmarks"].get(platform, cfg["benchmarks"]["default"])
 
     m_niche = niche_multiplier(kol.get("topics", {}), cfg)
