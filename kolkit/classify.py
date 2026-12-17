@@ -112,23 +112,26 @@ AMBASSADOR_ROLE = re.compile(r"\bambassador\b|\bamb\b(?=\s*@)|大使", re.I)
 ORG_MENTION = re.compile(r"@([A-Za-z0-9_]{2,15})")
 
 
-def _org_near(bio, pos):
-    """The @project nearest a role word: first mention after it, else the last one before it."""
-    mentions = [(m.start(), m.group(1)) for m in ORG_MENTION.finditer(bio)]
-    after = [h for i, h in mentions if i >= pos]
-    before = [h for i, h in mentions if i < pos]
-    return after[0] if after else (before[-1] if before else None)
+def _org_near(bio, start, end):
+    """The @project closest to the role word (gap in characters; ties go to the mention after it)."""
+    best = None
+    for m in ORG_MENTION.finditer(bio):
+        gap = m.start() - end if m.start() >= end else start - m.end()
+        key = (max(gap, 0), 0 if m.start() >= end else 1)
+        if best is None or key < best[0]:
+            best = (key, m.group(1))
+    return best[1] if best else None
 
 
 def detect_affiliation(bio):
     """{'role', 'org', 'tier': 'team' | 'ambassador'} when the bio states a role at an @project, else None."""
     bio = bio or ""
     role = INSIDER_ROLE.search(bio)
-    if role and _org_near(bio, role.start()):
-        return {"role": role.group(0).strip(), "org": _org_near(bio, role.start()), "tier": "team"}
+    if role and _org_near(bio, role.start(), role.end()):
+        return {"role": role.group(0).strip(), "org": _org_near(bio, role.start(), role.end()), "tier": "team"}
     amb = AMBASSADOR_ROLE.search(bio)
-    if amb and _org_near(bio, amb.start()):
-        return {"role": "Ambassador", "org": _org_near(bio, amb.start()), "tier": "ambassador"}
+    if amb and _org_near(bio, amb.start(), amb.end()):
+        return {"role": "Ambassador", "org": _org_near(bio, amb.start(), amb.end()), "tier": "ambassador"}
     return None
 
 

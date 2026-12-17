@@ -128,16 +128,22 @@ const ORG_MENTION = /@([A-Za-z0-9_]{2,15})/;
 
 export function detectAffiliation(bio) {
   bio = bio || "";
-  // the @project nearest the role word: first mention after it, else the last one before it (mirrors classify.py)
-  const orgNear = (pos) => {
-    const ms = [...bio.matchAll(new RegExp(ORG_MENTION.source, "g"))].map((m) => [m.index, m[1]]);
-    const after = ms.filter(([i]) => i >= pos), before = ms.filter(([i]) => i < pos);
-    return after.length ? after[0][1] : before.length ? before[before.length - 1][1] : null;
+  // the @project closest to the role word; ties go to the mention after it (mirrors classify.py)
+  const orgNear = (m0) => {
+    const start = m0.index, end = m0.index + m0[0].length;
+    let best = null;
+    for (const m of bio.matchAll(new RegExp(ORG_MENTION.source, "g"))) {
+      const after = m.index >= end;
+      const gap = Math.max(after ? m.index - end : start - (m.index + m[0].length), 0);
+      const key = [gap, after ? 0 : 1];
+      if (!best || key[0] < best.key[0] || (key[0] === best.key[0] && key[1] < best.key[1])) best = { key, org: m[1] };
+    }
+    return best ? best.org : null;
   };
   const role = bio.match(INSIDER_ROLE);
-  if (role && orgNear(role.index)) return { role: role[0].trim(), org: orgNear(role.index), tier: "team" };
+  if (role && orgNear(role)) return { role: role[0].trim(), org: orgNear(role), tier: "team" };
   const amb = bio.match(AMBASSADOR_ROLE);
-  if (amb && orgNear(amb.index)) return { role: "Ambassador", org: orgNear(amb.index), tier: "ambassador" };
+  if (amb && orgNear(amb)) return { role: "Ambassador", org: orgNear(amb), tier: "ambassador" };
   return null;
 }
 
