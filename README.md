@@ -1,4 +1,4 @@
-# Open Growth Lab 🧪
+﻿# Open Growth Lab 🧪
 
 > 开源的 Web3 社区增长工具箱：**KOL 识别 / 匹配 / 报价** + **增长活动手册** + **实验与评测**。
 > An open-source toolkit for Web3 community growth: KOL profiling, matching & pricing, growth playbooks, experiments and reviews.
@@ -26,7 +26,7 @@ X 的官方 API 需要密钥，也不允许浏览器直接调用，所以仓库�
 
 | 额度 | 次数 | 谁付费 |
 |---|---|---|
-| 免费 | 每个访客每天 5 次新查询，全站每天 200 次（Durable Object 计数，IP 只存加盐哈希） | 站点的 X 额度 |
+| 免费 | 每个访客每天 5 次新查询，全站每天 50 次（Durable Object 计数，IP 只存加盐哈希） | 站点的 X 额度 |
 | 缓存 | 12 小时内查过的账号不限次数，不计次 | — |
 | 自带密钥 | 不限次数。密钥只存在访客浏览器里，随请求经中转转发给 X，不记录不存储 | 访客自己的 X 账户 |
 | 手动填写 / KOL 库 | 不限次数，不调用 X | — |

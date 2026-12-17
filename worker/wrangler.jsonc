@@ -1,4 +1,4 @@
-{
+﻿{
   // Deploy: CLOUDFLARE_ACCOUNT_ID=<your account> npx wrangler deploy --config worker/wrangler.jsonc
   // Then add the secret: npx wrangler secret put X_BEARER_TOKEN --config worker/wrangler.jsonc
   "name": "ogl-kol-fetch",
@@ -12,7 +12,7 @@
     "ALLOWED_ORIGINS": "https://mrzzz-cyber.github.io,http://127.0.0.1:8000,http://localhost:8000",
     "CACHE_TTL_SECONDS": "43200",
     "FREE_LOOKUPS_PER_IP_PER_DAY": "5",
-    "DAILY_LOOKUP_LIMIT": "200"
+    "DAILY_LOOKUP_LIMIT": "50"
   },
   // Free-plan counters (per visitor per day + whole site per day).
   "durable_objects": { "bindings": [{ "name": "QUOTA", "class_name": "Quota" }] },
