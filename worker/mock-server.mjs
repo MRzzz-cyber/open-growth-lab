@@ -1,0 +1,41 @@
+// Local stand-in for the X API, for testing the web lookup without spending credits:
+//   node worker/mock-server.mjs [port]
+// Runs the real worker code with a fake X API behind it, serving GET /v1/x?handle=… with CORS.
+import { createServer } from "node:http";
+import worker from "./src/index.mjs";
+
+const port = Number(process.argv[2] || 8790);
+const user = (handle) => ({
+  id: "1", username: handle, name: "Mock · " + handle, created_at: "2021-03-02T00:00:00Z",
+  description: "Researching DeFi lending, restaking and L2 rollups. Threads every week.",
+  public_metrics: { followers_count: 64000, following_count: 410, tweet_count: 7200, listed_count: 90 },
+});
+const texts = [
+  "🧵 Restaking yield is compressing. What it means for LRT tokenomics (1/9)",
+  "Stablecoin supply on L2s hit a new high; lending TVL follows liquidity.",
+  "Tokenized T-bills are the quiet RWA winner of the year.",
+  "Perp DEX market structure: funding, liquidity and who earns the fees",
+  "Data availability costs are the real bottleneck for rollups.",
+  "#ad Walking through a lending protocol's new isolated vaults.",
+  "Unlock schedules matter more than FDV headlines.",
+  "Parallel EVM benchmarks vs real workloads, a short thread 🧵",
+  "gm. coffee, then research.",
+  "Why stablecoin yields on base lending markets diverge.",
+];
+const tweets = texts.map((text, i) => ({
+  id: String(1000 + i), conversation_id: String(1000 + i), lang: "en", text, created_at: `2026-12-${String(16 - i).padStart(2, "0")}T08:00:00Z`,
+  public_metrics: { like_count: 300 + 37 * i, reply_count: 28 + i, retweet_count: 60 + 5 * i, quote_count: 4, bookmark_count: 20, impression_count: 14000 + 900 * i },
+}));
+globalThis.fetch = async (url) => {
+  const u = String(url);
+  const m = u.match(/username\/([^?]+)/);
+  if (m) return new Response(JSON.stringify({ data: user(m[1]) }));
+  return new Response(JSON.stringify({ data: tweets }));
+};
+const env = { X_BEARER_TOKEN: "mock", ALLOWED_ORIGINS: "http://127.0.0.1:8000,http://localhost:8000,http://127.0.0.1:8769" };
+
+createServer(async (req, res) => {
+  const r = await worker.fetch(new Request(`http://127.0.0.1:${port}${req.url}`, { method: req.method, headers: req.headers }), env);
+  res.writeHead(r.status, Object.fromEntries(r.headers));
+  res.end(await r.text());
+}).listen(port, "127.0.0.1", () => console.log(`mock X lookup on http://127.0.0.1:${port}`));

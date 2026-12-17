@@ -35,10 +35,21 @@
       <header class="page-head">
         <div class="eyebrow">KOL · Weight · Pricing</div>
         <h1>KOL 权重 <span>— 评估、报价与合作建议</span></h1>
-        <p>填粉丝数和互动数据，或粘贴最近的推文。页面会给出 0–100 的权重和五个维度的拆解，再按你的活动需求给出合作结论与报价。</p>
+        <p>输入一个 X 账号，自动读取最近 10 条原创帖子，识别话题、类型和互动质量，给出 0–100 的权重、合作结论与报价。</p>
       </header>
       <div class="layout">
         <form id="form" class="card form" autocomplete="off" onsubmit="return false">
+          <div class="quick">
+            <label class="lbl" for="q-handle">X 账号</label>
+            <div class="quick-row">
+              <input id="q-handle" placeholder="@handle 或 x.com/handle" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
+              <button type="button" id="q-go" class="btn ink">识别</button>
+            </div>
+            <p id="q-status" class="quick-status">回车即可 · 读取最近 10 条原创帖子 · 同一账号 12 小时内走缓存</p>
+          </div>
+
+          <details id="manual">
+          <summary><h3>手动填写 / 修改数据</h3><em class="muted small">识别后可在这里微调</em></summary>
           <div class="row">
             <label>从 KOL 库载入
               <select id="f-load"><option value="">新建 / 手动填写</option></select>
@@ -80,9 +91,10 @@
             <label>已证实未披露 <input id="f-confirmed" type="number" min="0" value="0"></label>
             <label>被指称未披露 <input id="f-alleged" type="number" min="0" value="0"></label>
           </div>
+          </details>
 
-          <details id="brief" open>
-            <summary><h3>活动需求</h3><em class="muted small">影响匹配度、结论与 ROI</em></summary>
+          <details id="brief">
+            <summary><h3>活动需求</h3><em class="muted small">可选 · 影响匹配度、结论与 ROI</em></summary>
             <div class="row"><span class="lbl">目标话题</span><div id="b-topics" class="chips"></div></div>
             <div class="row"><span class="lbl">目标语言</span><div id="b-languages" class="chips"></div></div>
             <div class="row two">

@@ -53,14 +53,19 @@ export function renderProfile(r, kol, tax) {
     : `<p>没有话题数据：粘贴最近的推文，或手动选择话题。</p>`;
   const kws = (kol.keywords || []).slice(0, 10).map((k) => `<span class="chip static">${esc(k)}</span>`).join("");
   const flags = [...(r.quality_flags || []), ...(r.disclosure_flags || [])].filter((f) => !f.startsWith("no metrics"));
+  const acct = kol.account;
+  const ageYears = acct?.created_at ? (Date.now() - Date.parse(acct.created_at)) / (365.25 * 864e5) : null;
   return `<section class="card">
     <div class="eyebrow">画像</div>
     <h3>${esc(r.archetype_label)}${r.tool_builder ? '<span class="tag">工具开发者 +20%</span>' : ""}</h3>
+    ${acct?.bio ? `<p>${esc(acct.bio)}</p>` : ""}
     <div class="kv">
       <div><span>平台</span><b>${esc(r.platform)} ${esc(r.handle || "")}</b></div>
       <div><span>粉丝</span><b class="num">${fmtNum(r.followers)}</b></div>
       <div><span>质量分</span><b class="num">${r.quality ?? "—"}</b></div>
       <div><span>话题相似度</span><b class="num">${r.topic_similarity ?? "—"}</b></div>
+      ${ageYears !== null ? `<div><span>账号年龄</span><b class="num ${ageYears < 0.5 ? "alert" : ""}">${ageYears < 1 ? `${Math.max(1, Math.round(ageYears * 12))} 个月` : `${ageYears.toFixed(1)} 年`}</b></div>` : ""}
+      ${acct?.post_count ? `<div><span>累计发帖</span><b class="num">${fmtNum(acct.post_count)}</b></div>` : ""}
     </div>
     <h4>话题分布</h4>${topicRows}
     ${kws ? `<h4>关键词</h4><div class="chips">${kws}</div>` : ""}
@@ -137,14 +142,40 @@ export function renderTerms(q) {
 }
 
 export function renderEmpty() {
-  return `<div class="card empty"><h3>输入粉丝数即可开始</h3>
-    <p>或者在左上「从 KOL 库载入」选一个示例，看完整的评估结果。</p></div>`;
+  return `<div class="card empty"><h3>输入一个 X 账号，按回车</h3>
+    <p>会自动读取最近 10 条原创帖子，识别话题、类型和互动质量，并给出权重与报价。</p></div>`;
 }
 
-export function renderResult({ report, kol, quotes, tax, wcfg }) {
+export function renderLoading(handle) {
+  return `<div class="card empty"><h3>正在读取 @${esc(handle)}</h3><p>最近 10 条原创帖子 · 通常 2–5 秒</p></div>`;
+}
+
+/** The posts a lookup returned, so every number on the page can be traced back to a post. */
+export function renderPosts(data, tax) {
+  const posts = data?.posts || [];
+  if (!posts.length) return "";
+  const rows = posts.map((p) => {
+    const eng = (p.likes || 0) + (p.replies || 0) + (p.reposts || 0) + (p.quotes || 0);
+    const er = p.views ? eng / p.views : null;
+    const top = Object.entries(tax.scoreText(p.text || "")).sort((a, b) => b[1] - a[1])[0];
+    const text = String(p.text || "").replace(/\s+/g, " ");
+    const date = p.created_at ? p.created_at.slice(5, 10).replace("-", ".") : "—";
+    return `<tr><td class="mono small">${esc(date)}</td>
+      <td class="post-text">${p.url ? `<a href="${esc(p.url)}" target="_blank" rel="noopener">${esc(text.slice(0, 90))}${text.length > 90 ? "…" : ""}</a>` : esc(text.slice(0, 90))}
+        ${p.is_thread ? '<span class="tag">thread</span>' : ""}</td>
+      <td class="num">${p.views ? fmtNum(p.views) : "—"}</td><td class="num">${fmtNum(eng)}</td>
+      <td class="num">${er === null ? "—" : pct(er, 1)}</td><td class="small">${top ? esc(tax.label(top[0])) : "—"}</td></tr>`;
+  }).join("");
+  const when = data.fetched_at ? data.fetched_at.slice(0, 16).replace("T", " ") : "";
+  return `<section class="card"><div class="eyebrow">Source · X API</div><h3>最近 ${posts.length} 条原创帖子<em>${data.cached ? "缓存" : "实时"} · ${esc(when)} UTC</em></h3>
+    <div class="table-wrap"><table><tr><th>日期</th><th>内容</th><th class="num">曝光</th><th class="num">互动</th><th class="num">互动率</th><th>话题</th></tr>${rows}</table></div>
+    <p style="margin-top:10px">不含回复和转推。互动 = 点赞 + 回复 + 转推 + 引用；互动率按曝光计算。</p></section>`;
+}
+
+export function renderResult({ report, kol, quotes, tax, wcfg, posts = "" }) {
   return `${renderWeight(report.weight, wcfg, report)}
     <div class="grid2">${renderVerdict(report)}${renderProfile(report, kol, tax)}</div>
-    ${renderRoi(report.roi)}${renderMatrix(report.matrix, report.top_pick)}
+    ${posts}${renderRoi(report.roi)}${renderMatrix(report.matrix, report.top_pick)}
     ${renderDeliverables(quotes)}${renderTerms(report.quote)}`;
 }
 

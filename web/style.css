@@ -105,7 +105,6 @@ footer a { color: #747474; }
 @media (max-width: 1180px) {
   .layout, .grid2 { grid-template-columns: 1fr; }
   .form { position: static; max-height: none; }
-  .result { order: -1; } /* show the answer first; the form follows */
 }
 
 /* ------------------------------------------------ form */
@@ -135,6 +134,21 @@ details summary::after { content: "+"; font: 12px var(--taste-mono); color: var(
 details[open] summary::after { content: "−"; }
 details[open] summary { margin-bottom: 12px; }
 .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--taste-line-soft); }
+
+/* quick lookup: one field, one action */
+.quick { padding-bottom: 4px; }
+.quick-row { display: flex; gap: 8px; }
+.quick-row input { margin: 0; font-size: 14px; padding: 9px 11px; }
+.quick-row .btn { flex: none; padding: 0 16px; font-size: 12px; }
+.quick-row .btn[disabled] { opacity: .55; cursor: progress; }
+.quick-status { margin: 8px 0 0; font: 10px/1.6 var(--taste-mono); color: var(--taste-ink-faint); }
+.quick-status.err { color: var(--taste-alert); }
+.quick-status.ok { color: var(--taste-ink-body); }
+.quick-status.ok b { background: var(--marker); color: #161616; font-weight: 400; padding: 0 2px; }
+.form details h3 + h3, .form details .row + h3 { margin-top: 18px; }
+.form details > .row:first-of-type { margin-top: 4px; }
+.post-text a { color: var(--taste-ink-mid); }
+.post-text a:hover { color: #111; text-decoration: underline; text-underline-offset: 3px; }
 .form .note-line { font-size: 10px; line-height: 1.8; color: var(--taste-ink-faint); margin: 10px 0 0; }
 
 /* tags: bordered, radius 4; selected = the marker, never a filled pill */

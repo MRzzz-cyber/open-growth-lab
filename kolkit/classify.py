@@ -79,6 +79,32 @@ def infer_archetype(style, topics, followers=None):
     return "generalist"
 
 
+# Self-description is a strong hint when posts alone are ambiguous. Order matters; mirrored in web/kolkit.js.
+BIO_HINTS = [
+    ("degen", re.compile(r"\b(degen|caller|calls|100x|gem hunter|ape)\b|喊单|土狗|金狗", re.I)),
+    ("trader", re.compile(r"\b(trader|trading|futures|perps?|scalper|ta)\b|交易员|合约|短线", re.I)),
+    ("builder", re.compile(r"\b(dev|developer|engineer|builder|founder|co-?founder|building|solidity|rust)\b|开发者|工程师|创始人", re.I)),
+    ("researcher", re.compile(r"\b(research|researcher|researching|analyst|investor|vc|thesis)\b|研究|分析师|投研", re.I)),
+    ("educator", re.compile(r"\b(airdrops?|tutorials?|guides?)\b|撸毛|空投|教程", re.I)),
+    ("creator", re.compile(r"\b(artist|nft|collector|creator|designer)\b|艺术家|创作者", re.I)),
+    ("news", re.compile(r"\b(news|breaking)\b|新闻|快讯|资讯", re.I)),
+]
+
+
+def archetype_from_bio(bio):
+    for archetype, pattern in BIO_HINTS:
+        if pattern.search(bio or ""):
+            return archetype
+    return None
+
+
+def refine_archetype(archetype, bio):
+    """Use the bio only when posts gave no specific archetype."""
+    if archetype in ("generalist", "mass_reach"):
+        return archetype_from_bio(bio) or archetype
+    return archetype
+
+
 def profile_posts(posts, taxonomy, followers=None):
     weights = Counter()
     kw_counter = Counter()

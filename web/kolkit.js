@@ -103,6 +103,27 @@ export function inferArchetype(style, topics, followers) {
   return "generalist";
 }
 
+// Self-description is a strong hint when posts alone are ambiguous. Order matters; mirrors kolkit/classify.py.
+const BIO_HINTS = [
+  ["degen", /\b(degen|caller|calls|100x|gem hunter|ape)\b|喊单|土狗|金狗/i],
+  ["trader", /\b(trader|trading|futures|perps?|scalper|ta)\b|交易员|合约|短线/i],
+  ["builder", /\b(dev|developer|engineer|builder|founder|co-?founder|building|solidity|rust)\b|开发者|工程师|创始人/i],
+  ["researcher", /\b(research|researcher|researching|analyst|investor|vc|thesis)\b|研究|分析师|投研/i],
+  ["educator", /\b(airdrops?|tutorials?|guides?)\b|撸毛|空投|教程/i],
+  ["creator", /\b(artist|nft|collector|creator|designer)\b|艺术家|创作者/i],
+  ["news", /\b(news|breaking)\b|新闻|快讯|资讯/i],
+];
+
+export function archetypeFromBio(bio) {
+  for (const [archetype, re] of BIO_HINTS) if (re.test(bio || "")) return archetype;
+  return null;
+}
+
+/** Use the bio only when posts gave no specific archetype. */
+export function refineArchetype(archetype, bio) {
+  return archetype === "generalist" || archetype === "mass_reach" ? archetypeFromBio(bio) || archetype : archetype;
+}
+
 const mostCommon = (obj, n) => Object.entries(obj).sort((a, b) => b[1] - a[1]).slice(0, n);
 
 export function profilePosts(posts, tax, followers) {

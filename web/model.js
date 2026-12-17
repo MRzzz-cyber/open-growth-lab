@@ -9,6 +9,63 @@ export function slugify(s) {
   return String(s || "").toLowerCase().replace(/^@/, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
 }
 
+/** "@Name", "name", "https://x.com/name/status/1" → "name"; null when invalid. Mirrors worker/src. */
+export function normalizeHandle(raw) {
+  let h = String(raw || "").trim();
+  const m = h.match(/(?:x\.com|twitter\.com)\/(?:#!\/)?@?([A-Za-z0-9_]{1,15})/i);
+  if (m) h = m[1];
+  h = h.replace(/^@/, "");
+  return /^[A-Za-z0-9_]{1,15}$/.test(h) ? h.toLowerCase() : null;
+}
+
+const LANG_ALIASES = { in: "id", iw: "he", "zh-cn": "zh", "zh-tw": "zh" };
+const LANG_IGNORE = new Set(["und", "qme", "qht", "qst", "zxx", "art", "qam", "qct", "qan"]);
+
+/** Languages from X's per-post `lang` (share ≥ 25%), falling back to script detection. */
+export function detectLanguages(posts, known) {
+  const counts = {};
+  let n = 0;
+  for (const p of posts || []) {
+    let l = String(p.lang || "").toLowerCase();
+    l = LANG_ALIASES[l] || l.split("-")[0];
+    if (!l || LANG_IGNORE.has(l)) continue;
+    counts[l] = (counts[l] || 0) + 1;
+    n++;
+  }
+  let langs = n ? Object.entries(counts).filter(([, c]) => c / n >= 0.25).sort((a, b) => b[1] - a[1]).map(([l]) => l) : [];
+  if (!langs.length) {
+    const text = (posts || []).map((p) => p.text || "").join(" ");
+    const han = (text.match(/[\u4e00-\u9fff]/g) || []).length;
+    const kana = (text.match(/[\u3040-\u30ff]/g) || []).length;
+    const hangul = (text.match(/[\uac00-\ud7af]/g) || []).length;
+    const total = Math.max(1, text.replace(/\s/g, "").length);
+    if (kana / total > 0.05) langs.push("ja");
+    else if (han / total > 0.15) langs.push("zh");
+    if (hangul / total > 0.15) langs.push("ko");
+    if (!langs.length) langs.push("en");
+  }
+  return known ? langs.filter((l) => known.includes(l)) : langs;
+}
+
+/** Turn a worker lookup ({profile, posts}) into form input. */
+export function inputFromFetched(data, brief, knownLangs) {
+  const posts = (data.posts || []).map((p) => JSON.stringify({
+    text: p.text, likes: p.likes, replies: p.replies, reposts: p.reposts, quotes: p.quotes,
+    views: p.views, is_thread: p.is_thread, created_at: p.created_at,
+  }));
+  const langs = detectLanguages(data.posts, knownLangs);
+  return {
+    ...emptyInput(),
+    platform: "x",
+    handle: data.profile.handle,
+    followers: data.profile.followers,
+    languages: langs.length ? langs : ["en"],
+    posts: posts.join("\n"),
+    brief: brief || emptyInput().brief,
+    meta: data.profile,
+  };
+}
+
 export function parsePosts(text) {
   return String(text || "").split(/\r?\n/).map((l) => l.trim()).filter(Boolean).map((line) => {
     if (line.startsWith("{")) {
@@ -86,6 +143,7 @@ export function buildKol(input, base, ctx) {
 
   let archetype = input.archetype && input.archetype !== "auto" ? input.archetype : null;
   if (!archetype) archetype = prof ? prof.archetype : (baseSame?.archetype || K.inferArchetype(NEUTRAL_STYLE, topics, followers));
+  if (!input.archetype || input.archetype === "auto") archetype = K.refineArchetype(archetype, input.meta?.description);
 
   const keptRecords = ((baseSame?.onchain || {}).paid_promotion_records || []).filter((r) => r.disclosed);
   const synth = (status, count) => Array.from({ length: Math.max(0, n(count) || 0) }, () => ({
@@ -94,7 +152,7 @@ export function buildKol(input, base, ctx) {
 
   const kol = {
     id: slugify(input.handle) || baseSame?.id || "new-kol",
-    display_name: baseSame?.display_name || input.handle || "新 KOL",
+    display_name: baseSame?.display_name || input.meta?.name || input.handle || "新 KOL",
     platforms: { [p]: { handle: input.handle || "", followers } },
     languages: [...(input.languages || [])],
     regions: baseSame?.regions || [],
@@ -113,6 +171,12 @@ export function buildKol(input, base, ctx) {
     last_verified: new Date().toISOString().slice(0, 10),
   };
   if (prof) kol.style = { [p]: prof.style };
+  if (input.meta) {
+    kol.account = {
+      created_at: input.meta.created_at, bio: input.meta.description, following: input.meta.following,
+      post_count: input.meta.post_count, verified: input.meta.verified,
+    };
+  }
   return kol;
 }
 

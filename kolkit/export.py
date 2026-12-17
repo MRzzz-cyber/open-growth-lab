@@ -1,6 +1,7 @@
 """Generate shareable reference tables (KOL index CSV, rate card Markdown) and the web bundle."""
 import csv
 import json
+import os
 import shutil
 from pathlib import Path
 
@@ -87,7 +88,7 @@ def kol_index_rows(kols, tax, cfg, ccfg, wcfg):
     return rows
 
 
-WEB_CONFIGS = ["taxonomy.json", "pricing.json", "collab_types.json", "funnel.json", "weight.json"]
+WEB_CONFIGS = ["taxonomy.json", "pricing.json", "collab_types.json", "funnel.json", "weight.json", "web.json"]
 
 
 def _parity_fixture(kols, tax, cfg, ccfg, funnel, wcfg):
@@ -130,6 +131,11 @@ def build_web(kols, cfg, ccfg, wcfg, out_dir, tax=None, funnel=None):
     (out / "config").mkdir()
     for name in WEB_CONFIGS:
         shutil.copy(CONFIG_DIR / name, out / "config" / name)
+    endpoint = os.environ.get("OGL_FETCH_ENDPOINT", "").strip().rstrip("/")
+    if endpoint:  # set by the Pages workflow from a repository variable
+        web_cfg = json.loads((out / "config" / "web.json").read_text(encoding="utf-8"))
+        web_cfg["fetch_endpoint"] = endpoint
+        (out / "config" / "web.json").write_text(json.dumps(web_cfg, ensure_ascii=False, indent=2), encoding="utf-8")
     bundle = []
     for k in kols:
         k = {key: v for key, v in k.items() if not key.startswith("_")}

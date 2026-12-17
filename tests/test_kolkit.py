@@ -1,6 +1,6 @@
 import unittest
 
-from kolkit.classify import ARCHETYPES, infer_archetype, profile_posts
+from kolkit.classify import ARCHETYPES, archetype_from_bio, infer_archetype, profile_posts, refine_archetype
 from kolkit.collab import collab_matrix, price_collab
 from kolkit.disclosure import disclosure_summary, trust_multiplier, validate_onchain
 from kolkit.export import kol_index_rows, rate_card_md
@@ -44,6 +44,13 @@ class KolkitTest(unittest.TestCase):
         self.assertEqual(prof["archetype"], "researcher")
 
     def test_archetypes(self):
+        self.assertEqual(archetype_from_bio("DeFi researcher, threads weekly"), "researcher")
+        self.assertEqual(archetype_from_bio("Full-time trader. Perps & TA"), "trader")
+        self.assertEqual(archetype_from_bio("Building zk tooling, co-founder @x"), "builder")
+        self.assertEqual(archetype_from_bio("每天分享撸毛教程"), "educator")
+        self.assertIsNone(archetype_from_bio("gm"))
+        self.assertEqual(refine_archetype("generalist", "DeFi analyst"), "researcher")
+        self.assertEqual(refine_archetype("trader", "DeFi analyst"), "trader")
         style = {"contract_address_ratio": 0, "cashtag_ratio": 0, "thread_ratio": 0,
                  "avg_length": 50, "link_ratio": 0}
         self.assertEqual(infer_archetype(style, {"defi": 0.3, "ai_agents": 0.3}, 400_000), "mass_reach")

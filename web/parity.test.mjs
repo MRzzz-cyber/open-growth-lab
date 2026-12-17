@@ -101,5 +101,38 @@ check(JSON.stringify(M.decodeState(M.encodeState(st))) === JSON.stringify(st), "
 check(R.esc('<a href="x">') === "&lt;a href=&quot;x&quot;&gt;", "html escape");
 check(!R.renderRateCard("x", K.rateCardRows(ctx.pricing, "x"), K.TIERS, ctx.collab, ctx.pricing, ctx.tax).includes("undefined"), "render rate card");
 
+// ---------------------------------------------------------------- X lookup → form → evaluation
+check(M.normalizeHandle("@Example_DeFi") === "example_defi", "normalizeHandle @");
+check(M.normalizeHandle("https://x.com/abc/status/1") === "abc", "normalizeHandle url");
+check(M.normalizeHandle("no spaces allowed") === null, "normalizeHandle invalid");
+check(JSON.stringify(M.detectLanguages([{ lang: "zh" }, { lang: "zh" }, { lang: "en" }, { lang: "und" }])) === '["zh","en"]', "detectLanguages by lang");
+check(JSON.stringify(M.detectLanguages([{ text: "今天聊聊以太坊二层的空投" }])) === '["zh"]', "detectLanguages by script");
+check(JSON.stringify(M.detectLanguages([{ lang: "in" }], ["en", "id"])) === '["id"]', "detectLanguages alias + known filter");
+
+const fetched = {
+  ok: true, cached: false, fetched_at: "2026-12-17T12:00:00Z",
+  profile: { platform: "x", handle: "@example_defi", name: "Example DeFi", followers: 85000, following: 300,
+    post_count: 9000, created_at: "2019-05-01T00:00:00Z", description: "DeFi research, threads on lending & restaking" },
+  posts: posts.slice(0, 8).map((p, i) => ({ ...p, id: String(i), url: `https://x.com/example_defi/status/${i}`,
+    created_at: "2026-12-0" + (i + 1) + "T00:00:00Z", lang: "en" })),
+};
+const fin = M.inputFromFetched(fetched, M.emptyInput().brief, Object.keys(ctx.pricing.language_multipliers));
+check(fin.followers === 85000 && fin.handle === "@example_defi" && fin.languages.includes("en"), "inputFromFetched basics");
+check(fin.posts.split("\n").length === 8, "inputFromFetched posts as JSONL");
+const fk = M.buildKol(fin, null, ctx);
+check(fk.display_name === "Example DeFi" && fk.account?.created_at, "buildKol keeps profile meta");
+check(fk.quality.x && fk.quality.x.score > 0 && fk.metrics.x.view_rate > 0, "metrics computed from fetched posts");
+check(fk.archetype === fixture.profile.archetype || fk.archetype === "researcher", `archetype from posts: ${fk.archetype}`);
+const fe = M.evaluate(fk, "x", {}, ctx);
+const fhtml = R.renderResult({ ...fe, kol: fk, tax: ctx.tax, wcfg: ctx.weight }) + R.renderPosts(fetched, ctx.tax);
+check(fhtml.includes("账号年龄") && fhtml.includes("最近 8 条原创帖子") && !fhtml.includes("undefined"), "render fetched result");
+check(R.renderPosts({ posts: [] }, ctx.tax) === "", "renderPosts empty");
+for (const [bio, want] of [["DeFi researcher, threads weekly", "researcher"], ["Full-time trader. Perps & TA", "trader"],
+  ["Building zk tooling, co-founder @x", "builder"], ["每天分享撸毛教程", "educator"], ["gm", null]]) {
+  check(K.archetypeFromBio(bio) === want, `bio hint ${bio} -> ${K.archetypeFromBio(bio)}`);
+}
+check(K.refineArchetype("generalist", "DeFi analyst") === "researcher" && K.refineArchetype("trader", "DeFi analyst") === "trader", "refineArchetype only overrides generic");
+check(M.buildKol({ ...fin, posts: "gm\nhello" }, null, ctx).archetype === "researcher", "bio refines a generic archetype");
+
 console.log(`${checks - failures}/${checks} checks passed`);
 process.exit(failures ? 1 : 0);

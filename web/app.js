@@ -64,19 +64,28 @@ function writeInput(i) {
 // ------------------------------------------------------------------ evaluate
 let timer = null;
 function onFormChange(e) {
-  if (e && e.target && e.target.id === "f-load") return;
+  if (e && e.target && (e.target.id === "f-load" || e.target.id === "q-handle")) return;
   if (state.base) state.dirty = true;
   clearTimeout(timer);
   timer = setTimeout(renderEvaluation, 120);
 }
 
+// the last X lookup belongs to the form only while the handle and platform still match it
+function fetchedFor(input) {
+  const f = state.fetched;
+  return f && input.platform === "x" && M.normalizeHandle(input.handle) === M.normalizeHandle(f.profile.handle) ? f : null;
+}
+
 function currentKol(input) {
   if (state.base && !state.dirty) return state.base;
   if (!input.followers) return null;
+  const f = fetchedFor(input);
+  if (f) input.meta = f.profile;
   return M.buildKol(input, state.base, ctx);
 }
 
 function renderEvaluation() {
+  if (state.loading) return;
   const input = readInput();
   const kol = currentKol(input);
   if (!kol) {
@@ -87,10 +96,62 @@ function renderEvaluation() {
   try {
     const { report, quotes } = M.evaluate(kol, platform, M.briefFromInput(input.brief), ctx);
     state.lastKol = kol;
-    $("result").innerHTML = R.renderResult({ report, kol, quotes, tax: ctx.tax, wcfg: ctx.weight });
+    const f = fetchedFor(input);
+    $("result").innerHTML = R.renderResult({ report, kol, quotes, tax: ctx.tax, wcfg: ctx.weight,
+      posts: f ? R.renderPosts(f, ctx.tax) : "" });
   } catch (err) {
     $("result").innerHTML = `<div class="card error">计算出错：${R.esc(err.message)}</div>`;
     console.error(err);
+  }
+}
+
+// ------------------------------------------------------------------ X lookup
+function setStatus(html, cls = "") {
+  $("q-status").className = `quick-status ${cls}`;
+  $("q-status").innerHTML = html;
+}
+
+async function lookupHandle(raw, briefOverride) {
+  const handle = M.normalizeHandle(raw);
+  if (!handle) { setStatus("请输入有效的 X 账号，例如 @vitalikbuterin", "err"); return; }
+  $("q-handle").value = `@${handle}`;
+  const endpoint = (ctx.web.fetch_endpoint || "").replace(/\/$/, "");
+  if (!endpoint) {
+    setStatus("自动识别接口还没有配置，请先在下方手动填写", "err");
+    $("manual").open = true;
+    return;
+  }
+  state.loading = true;
+  $("q-go").disabled = true;
+  $("q-go").textContent = "读取中…";
+  setStatus(`正在读取 @${R.esc(handle)} 的最近帖子…`);
+  $("result").innerHTML = R.renderLoading(handle);
+  try {
+    const res = await fetch(`${endpoint}/v1/x?handle=${encodeURIComponent(handle)}`);
+    const data = await res.json().catch(() => ({ ok: false, error: `HTTP ${res.status}` }));
+    if (!data.ok) {
+      const err = new Error(data.error || `HTTP ${res.status}`);
+      err.unconfigured = data.configured === false;
+      throw err;
+    }
+    state.fetched = data;
+    state.base = null;
+    state.dirty = false;
+    $("f-load").value = "";
+    const brief = briefOverride || readInput().brief;
+    writeInput(M.inputFromFetched(data, brief, Object.keys(ctx.pricing.language_multipliers)));
+    const when = data.cached ? "缓存" : "实时";
+    setStatus(`<b>@${R.esc(handle)}</b> · ${R.fmtNum(data.profile.followers)} 粉丝 · ${data.posts.length} 条帖子 · ${when}`, "ok");
+    history.replaceState(null, "", `#/evaluate?h=${handle}`);
+    state.lookedUp = handle;
+  } catch (err) {
+    setStatus(R.esc(err.message || "读取失败"), "err");
+    if (err.unconfigured) $("manual").open = true;
+  } finally {
+    state.loading = false;
+    $("q-go").disabled = false;
+    $("q-go").textContent = "识别";
+    renderEvaluation();
   }
 }
 
@@ -141,7 +202,17 @@ function route() {
   document.querySelectorAll(".tab").forEach((s) => { s.hidden = s.id !== `tab-${tab}`; });
   document.querySelectorAll("nav a[data-tab]").forEach((a) => a.classList.toggle("active", a.dataset.tab === tab));
   window.scrollTo(0, 0);
-  const s = new URLSearchParams(query || "").get("s");
+  const params = new URLSearchParams(query || "");
+  const h = params.get("h");
+  if (tab === "evaluate" && h && M.normalizeHandle(h) !== state.lookedUp) {
+    let brief;
+    try { brief = params.get("b") ? M.decodeState(params.get("b")) : undefined; } catch { brief = undefined; }
+    if (brief) writeInput({ ...readInput(), brief });
+    state.lookedUp = M.normalizeHandle(h);
+    lookupHandle(h, brief);
+    return;
+  }
+  const s = params.get("s");
   if (tab === "evaluate" && s && s !== state.restored) {
     try {
       const saved = M.decodeState(s);
@@ -157,10 +228,14 @@ function route() {
 
 // ------------------------------------------------------------------ init
 async function init() {
-  const [taxonomy, pricing, collab, funnel, weight, kols] = await Promise.all([
+  const [taxonomy, pricing, collab, funnel, weight, kols, web] = await Promise.all([
     "config/taxonomy.json", "config/pricing.json", "config/collab_types.json", "config/funnel.json",
-    "config/weight.json", "data/kols.json"].map(loadJSON));
-  Object.assign(ctx, { tax: new K.Taxonomy(taxonomy), pricing, collab, funnel, weight });
+    "config/weight.json", "data/kols.json"].map(loadJSON).concat(loadJSON("config/web.json").catch(() => ({}))));
+  Object.assign(ctx, { tax: new K.Taxonomy(taxonomy), pricing, collab, funnel, weight, web });
+  if (!web.fetch_endpoint) {
+    setStatus("自动识别接口还没有配置 · 可以先在下方手动填写", "err");
+    $("manual").open = true;
+  }
   state.kols = kols;
   state.rows = M.libraryRows(kols, ctx);
   const pad2 = (n) => String(n).padStart(2, "0");
@@ -190,18 +265,34 @@ async function init() {
 
   $("form").addEventListener("input", onFormChange);
   $("form").addEventListener("change", onFormChange);
+  $("q-go").addEventListener("click", () => lookupHandle($("q-handle").value));
+  $("q-handle").addEventListener("keydown", (e) => {
+    if (e.key === "Enter") { e.preventDefault(); lookupHandle($("q-handle").value); }
+  });
   $("f-load").addEventListener("change", (e) => {
     if (e.target.value) loadKol(e.target.value);
     else { state.base = null; state.dirty = false; renderEvaluation(); }
   });
   $("btn-reset").addEventListener("click", () => {
-    state.base = null; state.dirty = false; $("f-load").value = "";
+    state.base = null; state.dirty = false; state.fetched = null; state.lookedUp = null; $("f-load").value = "";
+    $("q-handle").value = "";
+    setStatus("回车即可 · 读取最近 10 条原创帖子 · 同一账号 12 小时内走缓存");
+    history.replaceState(null, "", "#/evaluate");
     writeInput(M.emptyInput()); renderEvaluation();
   });
   $("btn-share").addEventListener("click", async () => {
-    const s = M.encodeState({ input: readInput(), base: state.base?.id || null, dirty: state.dirty });
-    state.restored = s;
-    history.replaceState(null, "", `#/evaluate?s=${s}`);
+    const input = readInput();
+    const f = fetchedFor(input);
+    if (f) {
+      // short link: the page re-reads the account (served from cache) and keeps the brief
+      const handle = M.normalizeHandle(f.profile.handle);
+      const hasBrief = JSON.stringify(input.brief) !== JSON.stringify(M.emptyInput().brief);
+      history.replaceState(null, "", `#/evaluate?h=${handle}${hasBrief ? `&b=${M.encodeState(input.brief)}` : ""}`);
+    } else {
+      const s = M.encodeState({ input, base: state.base?.id || null, dirty: state.dirty });
+      state.restored = s;
+      history.replaceState(null, "", `#/evaluate?s=${s}`);
+    }
     try { await navigator.clipboard.writeText(location.href); toast("分享链接已复制"); }
     catch { toast("已写入地址栏，请手动复制"); }
   });

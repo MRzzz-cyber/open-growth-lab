@@ -1,0 +1,18 @@
+{
+  // Deploy: CLOUDFLARE_ACCOUNT_ID=<your account> npx wrangler deploy --config worker/wrangler.jsonc
+  // Then add the secret: npx wrangler secret put X_BEARER_TOKEN --config worker/wrangler.jsonc
+  "name": "ogl-kol-fetch",
+  "main": "src/index.mjs",
+  "compatibility_date": "2026-12-09",
+  "workers_dev": true,
+  "vars": {
+    "ALLOWED_ORIGINS": "https://mrzzz-cyber.github.io,http://127.0.0.1:8000,http://localhost:8000",
+    "CACHE_TTL_SECONDS": "43200",
+    "DAILY_LOOKUP_LIMIT": "200"
+  },
+  // Optional: bind a KV namespace as "KV" to get a global cache and the daily lookup cap.
+  // "kv_namespaces": [{ "binding": "KV", "id": "<namespace id>" }],
+  "ratelimits": [
+    { "name": "RATE_LIMITER", "namespace_id": "1001", "simple": { "limit": 20, "period": 60 } }
+  ]
+}

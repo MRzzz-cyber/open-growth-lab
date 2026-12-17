@@ -22,6 +22,9 @@ jobs:
         with:
           node-version: "22"
       - run: python -m kolkit build-web --out _site
+        env:
+          # URL of the ogl-kol-fetch worker (Settings → Secrets and variables → Actions → Variables)
+          OGL_FETCH_ENDPOINT: ${{ vars.OGL_FETCH_ENDPOINT }}
       - name: web parity & smoke tests
         run: node web/parity.test.mjs _site
       - uses: actions/configure-pages@v5
