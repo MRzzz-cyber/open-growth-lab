@@ -15,7 +15,7 @@
 
 | 模块 | 目录 | 内容 |
 |---|---|---|
-| **kolkit**（工具） | `kolkit/` `config/` | 帖子 → 话题分布 / 内容风格 / 质量分 / 报价区间；brief → KOL 排序 |
+| **kolkit**（工具） | `kolkit/` `config/` | 帖子 → 话题 / 类型 / 质量分；KOL + brief → **结论、首选合作方式、报价、ROI、合同条款** |
 | **KOL 数据库** | `data/kols/` | 社区维护的 KOL 档案（只收公开信息 + 匿名成交价） |
 | **Playbooks** | `playbooks/` | KOL 投放、AMA/Space、交易赛、邀请、任务平台、积分空投、UGC、大使计划、反女巫 |
 | **实验 & 评测** | `experiments/` `reviews/` | 有假设、有数据的增长实验；单次 KOL 合作 / 活动的复盘 |
@@ -25,39 +25,64 @@
 只需要 Python ≥ 3.10，不依赖任何第三方库。
 
 ```bash
-# 1. 从帖子识别 KOL 的内容方向、风格和互动质量
-python -m kolkit profile --posts examples/posts/example-defi-researcher.jsonl --followers 85000
+# 1. 一页决策报告：该不该合作？用哪种合作方式？报多少？ROI 怎样？合同怎么写？
+python -m kolkit analyze --kol data/kols/_example-defi-researcher.json \
+                         --brief examples/briefs/l2-mainnet-launch.json --out report.md
 
-# 2. 估算一次合作的报价
-python -m kolkit price --kol data/kols/_example-defi-researcher.json --platform x --format thread
-
-# 3. 拿 campaign brief 匹配 KOL
+# 2. 拿 campaign brief 批量匹配 KOL，每个都带结论
 python -m kolkit match --brief examples/briefs/l2-mainnet-launch.json
 ```
 
 ```
- #  score  topic   qual         quote (USD)  id / archetype
- 1   79.2  0.721   82.0         2400-3840 x  example-defi-researcher / researcher / thread writer
- 2   63.8  0.373   68.0     80-150 telegram  example-zh-airdrop-educator / airdrop hunter / tutorial
+ #  score  topic   qual    verdict          top pick (USD)  id / archetype
+ 1   79.2  0.721   82.0  negotiate  launch 3890-7890 x      example-defi-researcher / researcher
+      ! 模型中位价 $5880 超出单 KOL 预算 $2500
+      ! 替代方案：改为单次投放（`oneshot`），中位价 $3120
+ 2   77.2   0.56   88.0  negotiate  launch 1070-2600 x      example-zk-builder / builder
+ 3   63.8  0.373   68.0         go  launch 990-2360 x       example-zh-airdrop-educator / educator
 ```
 
-（meme 喊单号被 brief 的 `exclude_archetypes` 排除了。）
+报告示例：[examples/reports/](examples/reports/)。Meme 喊单号因为被 brief 排除、质量分低、有未披露收款，结论为“跳过”。
 
 ```bash
-# 4. 关键词搜索（中英文、话题、handle、cashtag 都能搜），支持预算 / 语言 / 质量过滤
+# 3. 从帖子识别 KOL 的话题、类型和互动质量（--write 写回档案）
+python -m kolkit profile --posts examples/posts/example-defi-researcher.jsonl --followers 85000
+
+# 4. 单项或整套合作的报价
+python -m kolkit price --kol data/kols/_example-defi-researcher.json --format thread
+python -m kolkit price --kol data/kols/_example-defi-researcher.json --collab ambassador
+
+# 5. 关键词搜索（中英文、话题、handle、cashtag 都能搜），支持预算 / 语言 / 质量过滤
 python -m kolkit search "空投 中文" --max-price 1000
 python -m kolkit search "defi" --lang en --min-quality 60 --exclude-undisclosed
 
-# 5. 重新生成参考表
+# 6. 重新生成参考表
 python -m kolkit export
 ```
+
+## 结论怎么来
+
+| 结论 | 条件 |
+|---|---|
+| ✅ **合作** `go` | 符合 brief，模型中位价在预算内，ROI 估算 ≥ 0 |
+| 🟡 **可以谈，需压价** `negotiate` | 符合 brief，但超预算或 ROI < 0。给出还价目标（取 预算 / 盈亏平衡价 / 报价下限 中的最小值）和更便宜的替代合作方式 |
+| 🟠 **只给返佣** `affiliate_only` | 质量分偏低、没有互动数据，或被公开调查指称收钱未披露：不付现金，只按效果分成 |
+| ⛔ **跳过** `skip` | 类型被排除、低于门槛、话题不匹配、质量分 < 35，或有已证实的未披露收款 |
+
+## 合作方式 × KOL 类型
+
+五种合作方式：单次投放 / 上线打包 / 活动参与 / 长期大使 / 返佣。九种 KOL 类型：交易员 / Meme 喊单 / 研究型 / 开发者 / 教程·撸毛 / NFT·创作者 / 资讯号 / 大众号（15 万粉以上且无明显垂类）/ 泛内容，外加“工具开发者”加成。
+
+每种组合都标明推荐、视情况或不推荐，并链接到对应的 playbook。**报价不是固定档位**，而是按“单项交付价 × 数量 × 打包系数”自下而上计算，所以 2 万粉和 14 万粉的同类 KOL 报价不同。完整矩阵见 [docs/RATE_CARD.md](docs/RATE_CARD.md)，配置在 `config/collab_types.json`。
+
+ROI 估算：曝光（优先用实测的曝光/粉丝比）→ 点击 → 激活 → × LTV。参数在 `config/funnel.json`，产品 LTV 和激活率填在 brief 里。**所有转化参数都是假设**，复盘数据写进 `reviews/kol/` 后再逐步校准。
 
 ## 参考表
 
 | 表 | 说明 |
 |---|---|
-| [docs/RATE_CARD.md](docs/RATE_CARD.md) | **报价参考表**：平台 × 形式 × 粉丝量级的价格区间，加上各项系数 |
-| [docs/kol_index.csv](docs/kol_index.csv) | **KOL 索引表**：一行对应一个 KOL 的一个平台账号，包括话题、关键词、质量分、报价区间、未披露收款计数。GitHub 上可以直接搜索，也能用 Excel 打开 |
+| [docs/RATE_CARD.md](docs/RATE_CARD.md) | **报价参考表**：平台 × 形式 × 粉丝量级的价格区间、合作方式 × KOL 类型矩阵、各项系数 |
+| [docs/kol_index.csv](docs/kol_index.csv) | **KOL 索引表**：一行对应一个 KOL 的一个平台账号，包括类型、话题、关键词、质量分、单帖报价、默认合作方式报价、未披露收款计数。GitHub 上可以直接搜索，也能用 Excel 打开 |
 
 两张表都由 `kolkit export` 从 `data/` 和 `config/` 生成，CI 会检查是否已同步。
 
@@ -95,6 +120,10 @@ kolkit **不内置爬虫**。输入的是 `posts.jsonl`：你可以通过官方 
 - 加 KOL / 补报价 / 改关键词 / 写 playbook / 提实验 / 写评测 → [CONTRIBUTING.md](CONTRIBUTING.md)
 - 底线规则 → [ETHICS.md](ETHICS.md)（只用公开信息、报价匿名、KOL 可以自主更正或下架、评测对事不对人）
 - 规划 → [ROADMAP.md](ROADMAP.md)
+
+## 相关项目
+
+- [kol-pricing](https://github.com/Antoniaiaiaiaia/kol-pricing)：输入 X 账号，生成分级报价和私信。本仓库的“合作方式矩阵”“结论层”“ROI 漏斗”“合同条款”参考了它的思路，代码重新实现；在此基础上加入了按粉丝量连续计价、中英文分类、开放数据和链上披露检查。
 
 ## License
 

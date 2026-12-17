@@ -8,7 +8,7 @@
   },
   "languages": ["zh"],
   "regions": ["greater_china", "sea"],
-  "archetype": "airdrop hunter / tutorial",
+  "archetype": "educator",
   "topics": {"airdrop": 0.55, "infra_l1_l2": 0.2, "defi": 0.15, "wallet_ux": 0.1},
   "keywords": ["空投", "撸毛", "测试网", "交互", "积分", "钱包"],
   "tags": ["中文", "教程"],

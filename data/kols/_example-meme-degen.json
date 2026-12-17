@@ -8,7 +8,7 @@
   },
   "languages": ["en"],
   "regions": ["global"],
-  "archetype": "degen / call-caller",
+  "archetype": "degen",
   "topics": {"memecoin": 0.6, "trading_ta": 0.3, "ai_agents": 0.1},
   "keywords": ["meme", "degen", "100x", "pump.fun", "long", "lfg"],
   "cashtags": ["$PEPE", "$WIF"],

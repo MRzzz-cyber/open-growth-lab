@@ -1,14 +1,18 @@
 import argparse
 import json
 import sys
+from pathlib import Path
 
-from .classify import profile_posts
+from .classify import ARCHETYPES, profile_posts
+from .collab import price_collab
 from .disclosure import validate_onchain
 from .export import kol_index_rows, rate_card_md, write_index_csv
-from .io import CONFIG_DIR, ROOT, load_json, load_jsonl, load_kols, load_pricing, save_json
+from .io import (CONFIG_DIR, ROOT, load_collab, load_funnel, load_json, load_jsonl, load_kols,
+                 load_pricing, save_json)
 from .match import match
 from .pricing import estimate_price
 from .quality import engagement_metrics, quality_score
+from .report import analyze, render_md
 from .search import search
 from .taxonomy import Taxonomy
 
@@ -23,10 +27,10 @@ def cmd_profile(a):
     tax = Taxonomy.load(a.taxonomy)
     cfg = load_pricing(a.pricing)
     posts = load_jsonl(a.posts)
-    prof = profile_posts(posts, tax)
-    out = {"profile": prof}
     kol = load_json(a.kol) if a.kol else None
     followers = a.followers or (kol or {}).get("platforms", {}).get(a.platform, {}).get("followers")
+    prof = profile_posts(posts, tax, followers)
+    out = {"profile": prof}
     if followers:
         metrics = engagement_metrics(posts, followers)
         if kol:
@@ -41,6 +45,7 @@ def cmd_profile(a):
     if kol and a.write:
         kol["topics"] = prof["topics"]
         kol["archetype"] = prof["archetype"]
+        kol["tool_builder"] = prof["tool_builder"]
         kol["keywords"] = prof["keywords"]
         kol["cashtags"] = prof["cashtags"]
         kol.setdefault("style", {})[a.platform] = prof["style"]
@@ -53,27 +58,49 @@ def cmd_profile(a):
 
 def cmd_price(a):
     cfg = load_pricing(a.pricing)
-    _print(estimate_price(load_json(a.kol), a.platform, a.format, cfg))
+    kol = load_json(a.kol)
+    if a.collab:
+        _print(price_collab(kol, a.platform, a.collab, load_collab(a.collab_cfg), cfg))
+    else:
+        _print(estimate_price(kol, a.platform, a.format, cfg))
+
+
+def cmd_analyze(a):
+    cfg, ccfg, funnel = load_pricing(a.pricing), load_collab(a.collab_cfg), load_funnel(a.funnel)
+    brief = load_json(a.brief) if a.brief else {}
+    report = analyze(load_json(a.kol), brief, cfg, ccfg, funnel)
+    if a.json:
+        _print(report)
+        return
+    md = render_md(report, brief)
+    if a.out:
+        Path(a.out).parent.mkdir(parents=True, exist_ok=True)
+        Path(a.out).write_text(md, encoding="utf-8", newline="\n")
+        print(f"[ok] report written to {a.out}", file=sys.stderr)
+    else:
+        print(md)
 
 
 def cmd_match(a):
     cfg = load_pricing(a.pricing)
-    res = match(load_json(a.brief), load_kols(a.kols), cfg, top=a.top)
+    ctx = {"collab": load_collab(a.collab_cfg), "funnel": load_funnel(a.funnel)}
+    res = match(load_json(a.brief), load_kols(a.kols), cfg, top=a.top, ctx=ctx)
     if a.json:
         _print(res)
         return
     if not res:
         print("no KOL matched — try lowering min_topic_similarity or widening languages/regions")
         return
-    print(f"{'#':>2}  {'score':>5}  {'topic':>5}  {'qual':>5}  {'quote (USD)':>18}  id / archetype")
+    print(f"{'#':>2}  {'score':>5}  {'topic':>5}  {'qual':>5}  {'verdict':>14}  {'top pick (USD)':>26}  id / archetype")
     for i, r in enumerate(res, 1):
-        q = r["quote"]
-        qs = f"{q['low']:.0f}-{q['high']:.0f} {q['platform']}" if q else "n/a"
+        q = r.get("top_pick_quote")
+        qs = f"{q['collab']} {q['low']:.0f}-{q['high']:.0f} {q['platform']}" if q else "-"
         print(
-            f"{i:>2}  {r['score']:>5}  {r['topic_similarity']:>5}  {r['quality']:>5}  {qs:>18}  "
+            f"{i:>2}  {r['score']:>5}  {r['topic_similarity']:>5}  {r['quality']:>5}  "
+            f"{r.get('verdict') or '-':>14}  {qs:>26}  "
             f"{r['id']} / {r['archetype'] or '-'}"
         )
-        for fl in r.get("disclosure_flags", []):
+        for fl in r.get("reasons", []):
             print(f"      ! {fl}")
 
 
@@ -103,12 +130,13 @@ def cmd_search(a):
 def cmd_export(a):
     tax = Taxonomy.load(a.taxonomy)
     cfg = load_pricing(a.pricing)
+    ccfg = load_collab(a.collab_cfg)
     out = ROOT / "docs"
     out.mkdir(exist_ok=True)
-    rows = kol_index_rows(load_kols(a.kols), tax, cfg)
+    rows = kol_index_rows(load_kols(a.kols), tax, cfg, ccfg)
     write_index_csv(rows, out / "kol_index.csv")
     with open(out / "RATE_CARD.md", "w", encoding="utf-8", newline="\n") as f:
-        f.write(rate_card_md(cfg, tax))
+        f.write(rate_card_md(cfg, tax, ccfg))
     print(f"[ok] docs/kol_index.csv ({len(rows)} rows), docs/RATE_CARD.md")
 
 
@@ -126,6 +154,9 @@ def cmd_validate(a):
             print(f"[x] {path}: duplicate id {k.get('id')}")
             errors += 1
         ids.add(k.get("id"))
+        if k.get("archetype") and k["archetype"] not in ARCHETYPES:
+            print(f"[x] {path}: unknown archetype '{k['archetype']}' (one of {ARCHETYPES})")
+            errors += 1
         for t in k.get("topics", {}):
             if t not in tax.topics:
                 print(f"[x] {path}: unknown topic '{t}' (see config/taxonomy.json)")
@@ -145,6 +176,8 @@ def main(argv=None):
     p = argparse.ArgumentParser(prog="kolkit", description="Open KOL profiling / matching / pricing")
     p.add_argument("--taxonomy", default=str(CONFIG_DIR / "taxonomy.json"))
     p.add_argument("--pricing", default=str(CONFIG_DIR / "pricing.json"))
+    p.add_argument("--collab-cfg", default=str(CONFIG_DIR / "collab_types.json"))
+    p.add_argument("--funnel", default=str(CONFIG_DIR / "funnel.json"))
     sub = p.add_subparsers(dest="cmd", required=True)
 
     s = sub.add_parser("profile", help="build topic/style/quality profile from posts.jsonl")
@@ -155,11 +188,19 @@ def main(argv=None):
     s.add_argument("--write", action="store_true", help="write results back into --kol file")
     s.set_defaults(func=cmd_profile)
 
-    s = sub.add_parser("price", help="estimate price range for a KOL deliverable")
+    s = sub.add_parser("price", help="estimate price for a deliverable (--format) or a whole collab (--collab)")
     s.add_argument("--kol", required=True)
     s.add_argument("--platform", default="x")
     s.add_argument("--format", default="post")
+    s.add_argument("--collab", choices=["oneshot", "launch", "activity", "ambassador", "affiliate"])
     s.set_defaults(func=cmd_price)
+
+    s = sub.add_parser("analyze", help="one-page decision report: verdict, top-pick collab, price, ROI, terms")
+    s.add_argument("--kol", required=True)
+    s.add_argument("--brief", help="campaign brief json (budget, product LTV, floors, preferences)")
+    s.add_argument("--out", help="write markdown report to this file")
+    s.add_argument("--json", action="store_true")
+    s.set_defaults(func=cmd_analyze)
 
     s = sub.add_parser("match", help="rank KOLs for a campaign brief")
     s.add_argument("--brief", required=True)

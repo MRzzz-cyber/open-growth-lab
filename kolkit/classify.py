@@ -17,6 +17,15 @@ EVM_ADDR = re.compile(r"\b0x[a-fA-F0-9]{40}\b")
 CASHTAG = re.compile(r"(?<![A-Za-z0-9])\$[A-Za-z][A-Za-z0-9]{1,9}\b")
 LINK = re.compile(r"https?://")
 THREAD_HINT = re.compile(r"(🧵|\b1/\d*\b|\(1/\d+\)|thread\b)", re.IGNORECASE)
+TOOL_BUILDER = re.compile(
+    r"(github\.com/|open[- ]source|\bshipped\b|\bshipping\b|\bv\d+\.\d+ (is )?(live|released)|开源|发布了新版本)",
+    re.IGNORECASE,
+)
+
+# Stable archetype ids. Labels / collab recommendations live in config/collab_types.json.
+ARCHETYPES = ["trader", "degen", "researcher", "builder", "educator", "creator", "news",
+              "mass_reach", "generalist"]
+MASS_REACH_FOLLOWERS = 150_000
 
 
 def engagements(p):
@@ -42,30 +51,35 @@ def content_style(posts):
             posts, lambda p: bool(p.get("is_thread")) or bool(THREAD_HINT.search(p.get("text", "")))
         ),
         "link_ratio": _ratio(posts, lambda p: bool(LINK.search(p.get("text", "")))),
+        "tool_builder_ratio": _ratio(posts, lambda p: bool(TOOL_BUILDER.search(p.get("text", "")))),
         "avg_length": round(sum(len(p.get("text", "")) for p in posts) / len(posts), 1) if posts else 0,
     }
 
 
-def infer_archetype(style, topics):
-    """Very rough human-readable archetype; meant as a hint, not a verdict."""
+def infer_archetype(style, topics, followers=None):
+    """Rough archetype id; a hint for humans, not a verdict. Order matters."""
     if style["contract_address_ratio"] > 0.15 or (
         style["cashtag_ratio"] > 0.4 and topics.get("memecoin", 0) > 0.25
     ):
-        return "degen / call-caller"
+        return "degen"
     if topics.get("trading_ta", 0) > 0.35:
-        return "trader / TA"
-    if style["thread_ratio"] > 0.3 and style["avg_length"] > 180:
-        return "researcher / thread writer"
-    if topics.get("airdrop", 0) > 0.3:
-        return "airdrop hunter / tutorial"
+        return "trader"
     if topics.get("dev_tooling", 0) > 0.3:
-        return "builder / developer advocate"
+        return "builder"
+    if topics.get("airdrop", 0) > 0.3:
+        return "educator"
+    if topics.get("nft_gaming", 0) > 0.3:
+        return "creator"
+    if topics.get("research", 0) > 0.25 or (style["thread_ratio"] > 0.3 and style["avg_length"] > 180):
+        return "researcher"
     if style["link_ratio"] > 0.6:
-        return "news / aggregator"
-    return "generalist commentator"
+        return "news"
+    if followers and followers >= MASS_REACH_FOLLOWERS and (max(topics.values()) if topics else 0) < 0.35:
+        return "mass_reach"
+    return "generalist"
 
 
-def profile_posts(posts, taxonomy):
+def profile_posts(posts, taxonomy, followers=None):
     weights = Counter()
     kw_counter = Counter()
     cashtags = Counter()
@@ -93,5 +107,6 @@ def profile_posts(posts, taxonomy):
         "keywords": [k for k, _ in kw_counter.most_common(12)],
         "cashtags": [k for k, _ in cashtags.most_common(8)],
         "style": style,
-        "archetype": infer_archetype(style, topics),
+        "archetype": infer_archetype(style, topics, followers),
+        "tool_builder": style["tool_builder_ratio"] >= 0.1,
     }

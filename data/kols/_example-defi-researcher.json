@@ -7,7 +7,7 @@
   },
   "languages": ["en"],
   "regions": ["global", "na", "eu"],
-  "archetype": "researcher / thread writer",
+  "archetype": "researcher",
   "topics": {"defi": 0.45, "research": 0.3, "infra_l1_l2": 0.15, "rwa": 0.1},
   "keywords": ["restaking", "lrt", "tokenomics", "lending", "stablecoin", "perp dex", "rwa", "data availability"],
   "tags": ["research", "threads"],

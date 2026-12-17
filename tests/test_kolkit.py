@@ -1,12 +1,14 @@
 import unittest
 
-from kolkit.classify import profile_posts
+from kolkit.classify import ARCHETYPES, infer_archetype, profile_posts
+from kolkit.collab import collab_matrix, price_collab
 from kolkit.disclosure import disclosure_summary, trust_multiplier, validate_onchain
 from kolkit.export import kol_index_rows, rate_card_md
-from kolkit.io import ROOT, load_json, load_jsonl, load_kols, load_pricing
+from kolkit.io import ROOT, load_collab, load_funnel, load_json, load_jsonl, load_kols, load_pricing
 from kolkit.match import cosine, match
 from kolkit.pricing import estimate_price
 from kolkit.quality import engagement_metrics, quality_score
+from kolkit.report import analyze, render_md
 from kolkit.search import search
 from kolkit.taxonomy import Taxonomy
 
@@ -16,8 +18,11 @@ class KolkitTest(unittest.TestCase):
     def setUpClass(cls):
         cls.tax = Taxonomy.load()
         cls.cfg = load_pricing()
+        cls.ccfg = load_collab()
+        cls.funnel = load_funnel()
         cls.kols = load_kols()
         cls.posts = load_jsonl(ROOT / "examples/posts/example-defi-researcher.jsonl")
+        cls.brief = load_json(ROOT / "examples/briefs/l2-mainnet-launch.json")
 
     def test_taxonomy_en_zh(self):
         self.assertIn("airdrop", self.tax.score_text("新的测试网空投教程，记得交互"))
@@ -33,6 +38,17 @@ class KolkitTest(unittest.TestCase):
         self.assertGreater(prof["style"]["thread_ratio"], 0)
         self.assertGreater(prof["style"]["sponsored_ratio"], 0)
         self.assertIn("restaking", prof["keywords"])
+        self.assertEqual(prof["archetype"], "researcher")
+
+    def test_archetypes(self):
+        style = {"contract_address_ratio": 0, "cashtag_ratio": 0, "thread_ratio": 0,
+                 "avg_length": 50, "link_ratio": 0}
+        self.assertEqual(infer_archetype(style, {"defi": 0.3, "ai_agents": 0.3}, 400_000), "mass_reach")
+        self.assertEqual(infer_archetype(style, {"defi": 0.3, "ai_agents": 0.3}, 20_000), "generalist")
+        self.assertEqual(infer_archetype(style, {"dev_tooling": 0.5}), "builder")
+        # config and code must agree on archetype ids
+        self.assertEqual(set(self.ccfg["archetypes"]), set(ARCHETYPES))
+        self.assertEqual(set(self.ccfg["recommendations"]), set(ARCHETYPES))
 
     def test_quality(self):
         m = engagement_metrics(self.posts, 85000)
@@ -59,6 +75,57 @@ class KolkitTest(unittest.TestCase):
         self.assertEqual(ids[0], "example-defi-researcher")
         self.assertNotIn("example-meme-degen", ids)  # excluded archetype
 
+    def test_collab_pricing_scales_with_followers(self):
+        kol = self._kol("example-defi-researcher")
+        small = dict(kol, platforms={"x": {"followers": 20000}}, reported_rates=[])
+        big = dict(kol, platforms={"x": {"followers": 140000}}, reported_rates=[])
+        a = price_collab(small, "x", "oneshot", self.ccfg, self.cfg)
+        b = price_collab(big, "x", "oneshot", self.ccfg, self.cfg)
+        self.assertLess(a["mid"], b["mid"])  # unlike fixed per-tier tables
+        amb = price_collab(kol, "x", "ambassador", self.ccfg, self.cfg)
+        self.assertEqual(amb["months"], 3)
+        self.assertIsNotNone(amb["per_month_mid"])
+        # tool-builder overlay boosts price
+        builder = self._kol("example-zk-builder")
+        plain = dict(builder, tool_builder=False)
+        self.assertGreater(price_collab(builder, "x", "launch", self.ccfg, self.cfg)["mid"],
+                           price_collab(plain, "x", "launch", self.ccfg, self.cfg)["mid"])
+        # telegram has no "thread": primary format must resolve via aliases
+        edu = self._kol("example-zh-airdrop-educator")
+        m = collab_matrix(edu, "telegram", self.ccfg, self.cfg)
+        self.assertTrue(all(d["format"] in self.cfg["platforms"]["telegram"]["formats"]
+                            for row in m for d in row["deliverables"]))
+
+    def test_analyze_verdicts(self):
+        def verdict(kid, brief=None):
+            return analyze(self._kol(kid), brief or self.brief, self.cfg, self.ccfg, self.funnel)
+
+        r = verdict("example-meme-degen")
+        self.assertEqual(r["verdict"], "skip")
+        self.assertIsNone(r["quote"])
+        r = verdict("example-zh-airdrop-educator")
+        self.assertEqual(r["verdict"], "go")
+        self.assertEqual(r["top_pick"], "launch")  # first preferred collab that is "yes"
+        r = verdict("example-defi-researcher")
+        self.assertEqual(r["verdict"], "negotiate")
+        self.assertLessEqual(r["target_price_usd"], self.brief["budget_per_kol_usd"])
+        # very low quality -> skip even when the brief is permissive
+        loose = dict(self.brief, exclude_archetypes=[], floors={}, topics={}, min_topic_similarity=0)
+        self.assertEqual(verdict("example-meme-degen", loose)["verdict"], "skip")
+        # unknown quality (no metrics) -> affiliate only, no upfront cash
+        unknown = dict(self._kol("example-zh-airdrop-educator"), quality={}, metrics={})
+        r = analyze(unknown, self.brief, self.cfg, self.ccfg, self.funnel)
+        self.assertEqual(r["verdict"], "affiliate_only")
+        self.assertEqual(r["top_pick"], "affiliate")
+        md = render_md(verdict("example-zh-airdrop-educator"), self.brief)
+        self.assertIn("## 建议合同条款", md)
+        self.assertIn("ROI", md)
+
+    def test_match_with_verdicts(self):
+        ctx = {"collab": self.ccfg, "funnel": self.funnel}
+        res = match(self.brief, self.kols, self.cfg, ctx=ctx)
+        self.assertTrue(all(r["verdict"] in {"go", "negotiate", "affiliate_only", "skip"} for r in res))
+
     def _kol(self, kid):
         return next(k for k in self.kols if k["id"] == kid)
 
@@ -84,10 +151,12 @@ class KolkitTest(unittest.TestCase):
         self.assertGreaterEqual(len(validate_onchain(bad)), 3)
 
     def test_export(self):
-        rows = kol_index_rows(self.kols, self.tax, self.cfg)
-        self.assertEqual(len(rows), 5)  # one row per KOL x platform
-        md = rate_card_md(self.cfg, self.tax)
+        rows = kol_index_rows(self.kols, self.tax, self.cfg, self.ccfg)
+        self.assertEqual(len(rows), 6)  # one row per KOL x platform
+        self.assertTrue(all(r["default_collab"] for r in rows))
+        md = rate_card_md(self.cfg, self.tax, self.ccfg)
         self.assertIn("| thread |", md)
+        self.assertIn("合作方式 × KOL 类型", md)
 
 
 if __name__ == "__main__":

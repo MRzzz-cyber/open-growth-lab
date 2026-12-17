@@ -1,0 +1,22 @@
+{
+  "id": "example-zk-builder",
+  "display_name": "Example ZK Builder (fictional)",
+  "is_example": true,
+  "platforms": {
+    "x": {"handle": "@example_zkdev", "followers": 16000}
+  },
+  "languages": ["en", "zh"],
+  "regions": ["global", "greater_china"],
+  "archetype": "builder",
+  "tool_builder": true,
+  "topics": {"dev_tooling": 0.4, "zk": 0.35, "infra_l1_l2": 0.25},
+  "keywords": ["zkvm", "prover", "rust", "sdk", "github", "rollup"],
+  "tags": ["open-source", "zk"],
+  "metrics": {
+    "x": {"engagement_rate": 0.021, "median_views": 5200, "view_rate": 0.325, "reply_ratio": 0.16, "sponsored_ratio": 0.05, "bot_suspect_ratio": 0.02, "updated_at": "2026-12-01"}
+  },
+  "quality": {"x": {"score": 88.0, "flags": []}},
+  "reported_rates": [],
+  "reviews": [],
+  "last_verified": "2026-12-01"
+}

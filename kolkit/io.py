@@ -39,3 +39,11 @@ def load_kols(directory=None):
 
 def load_pricing(path=None):
     return load_json(path or CONFIG_DIR / "pricing.json")
+
+
+def load_collab(path=None):
+    return load_json(path or CONFIG_DIR / "collab_types.json")
+
+
+def load_funnel(path=None):
+    return load_json(path or CONFIG_DIR / "funnel.json")

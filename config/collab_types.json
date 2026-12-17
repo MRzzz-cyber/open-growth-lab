@@ -1,0 +1,117 @@
+{
+  "version": "0.2.0",
+  "note": "Collaboration types × archetypes. Prices are NOT fixed amounts: they are built from the per-deliverable model in pricing.json (follower-scaled), times count, times bundle discount. Recommendations are starting points — challenge them with reviews data.",
+  "archetypes": {
+    "trader":     {"label": "交易员 / Trader",          "primary_format": "post",   "default_pick": "activity"},
+    "degen":      {"label": "Meme 喊单 / Degen",         "primary_format": "post",   "default_pick": "affiliate"},
+    "researcher": {"label": "研究型 / Researcher",       "primary_format": "thread", "default_pick": "oneshot"},
+    "builder":    {"label": "开发者 / Builder",          "primary_format": "thread", "default_pick": "ambassador"},
+    "educator":   {"label": "教程·撸毛 / Educator",      "primary_format": "thread", "default_pick": "activity"},
+    "creator":    {"label": "NFT·创作者 / Creator",      "primary_format": "post",   "default_pick": "oneshot"},
+    "news":       {"label": "资讯号 / News",             "primary_format": "post",   "default_pick": "oneshot"},
+    "mass_reach": {"label": "大众号 / Mass-reach",       "primary_format": "post",   "default_pick": "oneshot"},
+    "generalist": {"label": "泛内容 / Generalist",       "primary_format": "post",   "default_pick": "oneshot"}
+  },
+  "recommendations": {
+    "trader":     {"oneshot": "yes",   "launch": "yes",   "activity": "yes",   "ambassador": "yes",   "affiliate": "yes"},
+    "degen":      {"oneshot": "maybe", "launch": "maybe", "activity": "maybe", "ambassador": "no",    "affiliate": "yes"},
+    "researcher": {"oneshot": "yes",   "launch": "yes",   "activity": "maybe", "ambassador": "yes",   "affiliate": "maybe"},
+    "builder":    {"oneshot": "maybe", "launch": "yes",   "activity": "yes",   "ambassador": "yes",   "affiliate": "yes"},
+    "educator":   {"oneshot": "yes",   "launch": "yes",   "activity": "yes",   "ambassador": "yes",   "affiliate": "yes"},
+    "creator":    {"oneshot": "yes",   "launch": "yes",   "activity": "maybe", "ambassador": "yes",   "affiliate": "maybe"},
+    "news":       {"oneshot": "yes",   "launch": "maybe", "activity": "no",    "ambassador": "no",    "affiliate": "no"},
+    "mass_reach": {"oneshot": "yes",   "launch": "yes",   "activity": "no",    "ambassador": "no",    "affiliate": "no"},
+    "generalist": {"oneshot": "yes",   "launch": "maybe", "activity": "maybe", "ambassador": "maybe", "affiliate": "maybe"}
+  },
+  "recommendation_notes": {
+    "degen/ambassador": "喊单号的受众追逐短期收益，长期合作很难沉淀用户",
+    "news/activity": "资讯号本人不会真的参与活动",
+    "mass_reach/activity": "大号不会真的下场参赛，只适合做曝光",
+    "mass_reach/ambassador": "长期合同按大号价格计算，ROI 通常很差",
+    "mass_reach/affiliate": "大号基本不接受纯返佣",
+    "builder/oneshot": "开发者很少接纯付费单帖，更适合长期或集成合作"
+  },
+  "tool_builder_multiplier": 1.2,
+  "format_aliases": {
+    "telegram": {"primary": "post", "thread": "post", "quote_repost": "post", "space_host": "ama"},
+    "youtube":  {"primary": "integration", "thread": "integration", "post": "short", "quote_repost": "short", "space_host": "integration"},
+    "binance_square": {"primary": "article", "thread": "article", "quote_repost": "post", "space_host": "article"},
+    "discord":  {"primary": "announcement", "thread": "announcement", "post": "announcement", "quote_repost": "announcement", "space_host": "ama"}
+  },
+  "collab_types": {
+    "oneshot": {
+      "label": "单次投放",
+      "term": "1 条内容，保留 ≥ 30 天",
+      "deliverables": [{"format": "primary", "count": 1}],
+      "bundle_discount": 1.0,
+      "touch_points": 1,
+      "playbook": "playbooks/kol-campaign.md",
+      "contract_terms": [
+        "原创内容（非转推），签约后 72 小时内发布",
+        "发布前 24 小时提交草稿审核，我方只核对事实与合规，不改写观点",
+        "必须标注合作（#ad / 合作 / Sponsored）并使用专属追踪链接",
+        "保留至少 30 天；提前删除按比例退款",
+        "付款：50% 预付，发布后 72 小时内付清尾款"
+      ]
+    },
+    "launch": {
+      "label": "上线打包",
+      "term": "7–14 天，3 条内容",
+      "deliverables": [{"format": "primary", "count": 1}, {"format": "post", "count": 2}],
+      "bundle_discount": 0.85,
+      "touch_points": 3,
+      "playbook": "playbooks/kol-campaign.md",
+      "contract_terms": [
+        "D0：上线官宣（主内容）；D+3：上手体验；D+7：数据或结果回顾",
+        "上线前 7 天提供抢先体验权限",
+        "3 条内容分别使用独立的追踪链接",
+        "必须标注合作；任意一条未按时发布，扣减该条对应的费用"
+      ]
+    },
+    "activity": {
+      "label": "活动参与",
+      "term": "2–6 周，本人参与 + 4–5 条进度内容",
+      "deliverables": [{"format": "primary", "count": 1}, {"format": "post", "count": 4}],
+      "bundle_discount": 0.8,
+      "touch_points": 5,
+      "playbook": "playbooks/trading-competition.md",
+      "contract_terms": [
+        "KOL 本人报名并真实参与（交易赛 / 任务 / 黑客松），48 小时内完成报名",
+        "1 条报名内容 + 3 条进度内容 + 1 条结果内容",
+        "每少发一条扣减 20% 费用",
+        "活动成绩与奖励按公开规则单独计算，不与合作费用挂钩"
+      ]
+    },
+    "ambassador": {
+      "label": "长期大使",
+      "term": "3–6 个月，按月结算",
+      "deliverables": [{"format": "primary", "count": 3}, {"format": "quote_repost", "count": 3}],
+      "per_month": true,
+      "months": 3,
+      "bundle_discount": 0.7,
+      "touch_points": 6,
+      "playbook": "playbooks/ambassador-program.md",
+      "contract_terms": [
+        "每月：3 条原创主内容 + 3 条引用转发；每季度 1 次 Space 或直播",
+        "合作期内不接直接竞品的付费内容",
+        "按季度评估；未达标的季度按比例退款或顺延",
+        "提供产品早期信息和直接反馈渠道"
+      ]
+    },
+    "affiliate": {
+      "label": "返佣合作",
+      "term": "持续，按效果分成",
+      "deliverables": [{"format": "post", "count": 1}],
+      "bundle_discount": 0.3,
+      "rev_share_pct": [20, 30],
+      "touch_points": 2,
+      "playbook": "playbooks/referral.md",
+      "contract_terms": [
+        "少量底薪（约等于单帖价格的 30%）+ 专属邀请码",
+        "被邀请用户产生的手续费 / 收入分成 20–30%，持续 12 个月",
+        "反作弊：同 IP、自邀、关联地址、一次性账号不计入",
+        "每月固定日期结算，附明细"
+      ]
+    }
+  }
+}

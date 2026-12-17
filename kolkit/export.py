@@ -1,6 +1,7 @@
 """Generate shareable reference tables: KOL index (CSV) and rate card (Markdown)."""
 import csv
 
+from .collab import archetype_of, price_collab
 from .disclosure import disclosure_summary
 from .pricing import estimate_price
 
@@ -16,6 +17,7 @@ INDEX_COLUMNS = [
     "id", "name", "platform", "handle", "followers", "languages", "regions", "archetype",
     "top_topics", "keywords", "quality", "red_flags", "main_format", "price_low_usd",
     "price_mid_usd", "price_high_usd", "price_confidence", "reported_deals",
+    "default_collab", "default_collab_mid_usd",
     "undisclosed_paid_confirmed", "undisclosed_paid_alleged", "last_verified", "is_example",
 ]
 
@@ -26,10 +28,12 @@ def _main_format(platform, cfg):
     return prefs.get(platform) if prefs.get(platform) in fmts else next(iter(fmts))
 
 
-def kol_index_rows(kols, tax, cfg):
+def kol_index_rows(kols, tax, cfg, ccfg):
     rows = []
     for k in kols:
         disc = disclosure_summary(k)
+        arch = archetype_of(k, ccfg)
+        default_collab = ccfg["archetypes"][arch]["default_pick"]
         topics = sorted(k.get("topics", {}).items(), key=lambda kv: -kv[1])[:3]
         for p, acct in k.get("platforms", {}).items():
             if p not in cfg["platforms"]:
@@ -39,6 +43,10 @@ def kol_index_rows(kols, tax, cfg):
                 q = estimate_price(k, p, fmt, cfg)
             except ValueError:
                 q = None
+            try:
+                cq = price_collab(k, p, default_collab, ccfg, cfg)
+            except ValueError:
+                cq = None
             qual = k.get("quality", {}).get(p, {})
             rows.append({
                 "id": k.get("id"),
@@ -48,7 +56,7 @@ def kol_index_rows(kols, tax, cfg):
                 "followers": acct.get("followers", ""),
                 "languages": "/".join(k.get("languages", [])),
                 "regions": "/".join(k.get("regions", [])),
-                "archetype": k.get("archetype") or "",
+                "archetype": ccfg["archetypes"][arch]["label"],
                 "top_topics": "; ".join(f"{tax.label(t)} {w:.0%}" for t, w in topics),
                 "keywords": ", ".join(k.get("keywords", [])[:8]),
                 "quality": qual.get("score", ""),
@@ -59,6 +67,8 @@ def kol_index_rows(kols, tax, cfg):
                 "price_high_usd": q["high"] if q else "",
                 "price_confidence": q["confidence"] if q else "",
                 "reported_deals": q["breakdown"]["reported_deals_used"] if q else 0,
+                "default_collab": default_collab,
+                "default_collab_mid_usd": cq["mid"] if cq else "",
                 "undisclosed_paid_confirmed": disc["undisclosed_confirmed"],
                 "undisclosed_paid_alleged": disc["undisclosed_alleged"],
                 "last_verified": k.get("last_verified", ""),
@@ -80,7 +90,7 @@ def _fmt_usd(x):
     return f"${x/1000:.1f}k" if x >= 1000 else f"${x:.0f}"
 
 
-def rate_card_md(cfg, tax):
+def rate_card_md(cfg, tax, ccfg):
     lines = [
         "# KOL 报价参考表（Rate Card）",
         "",
@@ -103,6 +113,37 @@ def rate_card_md(cfg, tax):
                 cells.append(f"{_fmt_usd(low)}–{_fmt_usd(high)}")
             lines.append(f"| {fmt} | " + " | ".join(cells) + " |")
         lines.append("")
+    icon = {"yes": "✅", "maybe": "🟡", "no": "⛔"}
+    cids = list(ccfg["collab_types"])
+    lines += [
+        "## 合作方式 × KOL 类型",
+        "",
+        "✅ 推荐 · 🟡 视情况 · ⛔ 不推荐。**加粗**为该类型的默认首选。",
+        "",
+        "| KOL 类型 | " + " | ".join(f"{ccfg['collab_types'][c]['label']} `{c}`" for c in cids) + " |",
+        "|---|" + "---|" * len(cids),
+    ]
+    for a, meta in ccfg["archetypes"].items():
+        cells = []
+        for c in cids:
+            cell = icon[ccfg["recommendations"][a][c]]
+            cells.append(f"**{cell}**" if c == meta["default_pick"] else cell)
+        lines.append(f"| {meta['label']} | " + " | ".join(cells) + " |")
+    lines += ["", "| 合作方式 | 周期 | 交付物 | 打包系数 | 说明 |", "|---|---|---|---|---|"]
+    for c in cids:
+        ct = ccfg["collab_types"][c]
+        deliv = " + ".join(f"{d['count']}×{d['format']}" for d in ct["deliverables"])
+        if ct.get("per_month"):
+            deliv += f" / 月 × {ct.get('months', 1)} 月"
+        extra = f"分成 {ct['rev_share_pct'][0]}–{ct['rev_share_pct'][1]}%" if ct.get("rev_share_pct") else ""
+        lines.append(f"| {ct['label']} `{c}` | {ct['term']} | {deliv} | ×{ct.get('bundle_discount', 1.0)} | {extra} |")
+    lines += [
+        "",
+        "合作报价 = Σ(单项交付价 × 数量) × 打包系数（× 月数），单项交付价随粉丝量和各项系数变化，不是固定档位。"
+        f"`primary` 表示该类型的主力形式（研究型/开发者/教程为 thread，其他为 post）。"
+        f"工具开发者额外 ×{ccfg.get('tool_builder_multiplier', 1.0)}。",
+        "",
+    ]
     lines += ["## 赛道系数", "", "| 赛道 | 系数 |", "|---|---|"]
     for t, m in sorted(cfg.get("niche_multipliers", {}).items(), key=lambda kv: -kv[1]):
         lines.append(f"| {tax.label(t)} (`{t}`) | ×{m} |")

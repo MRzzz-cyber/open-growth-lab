@@ -1,0 +1,19 @@
+{
+  "version": "0.2.0",
+  "disclaimer": "ASSUMPTIONS, not measurements. view_rate falls back to defaults only when the KOL has no measured view_rate. Calibrate click_rate with reviews data (see reviews/kol/_template.md).",
+  "default_view_rate": 0.12,
+  "repeat_touch_decay": 0.7,
+  "click_rate": {
+    "trader": 0.008,
+    "degen": 0.010,
+    "researcher": 0.006,
+    "builder": 0.007,
+    "educator": 0.012,
+    "creator": 0.005,
+    "news": 0.004,
+    "mass_reach": 0.003,
+    "generalist": 0.004
+  },
+  "default_activation_rate": 0.15,
+  "default_ltv_usd": 20
+}

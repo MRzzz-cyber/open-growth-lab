@@ -21,7 +21,10 @@ def _overlap(wanted, have):
     return 1.0 if set(wanted) & set(have or []) else 0.0
 
 
-def match(brief, kols, cfg, top=10):
+def match(brief, kols, cfg, top=10, ctx=None):
+    """Rank KOLs. If ctx={"collab": ..., "funnel": ...} is given, each row also gets a verdict."""
+    if ctx:
+        from .report import analyze  # local import avoids a circular import
     weights = {**DEFAULT_WEIGHTS, **brief.get("weights", {})}
     want_platforms = brief.get("platforms") or list(cfg["platforms"])
     fmt_pref = brief.get("formats", {})
@@ -75,8 +78,7 @@ def match(brief, kols, cfg, top=10):
             + weights["region"] * region
             + weights["budget"] * budget_fit
         )
-        results.append(
-            {
+        row = {
                 "id": k.get("id"),
                 "name": k.get("display_name"),
                 "score": round(score * 100, 1),
@@ -88,7 +90,11 @@ def match(brief, kols, cfg, top=10):
                 "archetype": k.get("archetype"),
                 "disclosure_flags": disc["flags"],
                 "quote": best_quote,
-            }
-        )
+        }
+        if ctx:
+            rep = analyze(k, brief, cfg, ctx["collab"], ctx["funnel"])
+            row.update(verdict=rep["verdict"], top_pick=rep.get("top_pick"),
+                       top_pick_quote=rep.get("quote"), reasons=rep.get("reasons", []))
+        results.append(row)
     results.sort(key=lambda r: r["score"], reverse=True)
     return results[:top]
