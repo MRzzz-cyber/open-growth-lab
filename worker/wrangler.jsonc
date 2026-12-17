@@ -1,4 +1,4 @@
-﻿{
+{
   // Deploy: CLOUDFLARE_ACCOUNT_ID=<your account> npx wrangler deploy --config worker/wrangler.jsonc
   // Then add the secret: npx wrangler secret put X_BEARER_TOKEN --config worker/wrangler.jsonc
   "name": "ogl-kol-fetch",

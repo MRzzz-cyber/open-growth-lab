@@ -36,7 +36,7 @@ def niche_multiplier(topics, cfg):
 
 
 def engagement_multiplier(er, bench_er, cfg):
-    lo, hi = cfg.get("engagement_multiplier_range", [0.5, 1.8])
+    lo, hi = cfg.get("engagement_multiplier_range", [0.8, 1.3])
     if not er:
         return 1.0
     return round(_clamp(math.sqrt(er / bench_er), lo, hi), 3)

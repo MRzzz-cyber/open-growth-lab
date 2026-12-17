@@ -1,4 +1,4 @@
-﻿canvas.js and annotate.js in this folder are copied unmodified from https://github.com/ibelick/skills (skills/extract-taste/canvas), used under the MIT License below.
+canvas.js and annotate.js in this folder are copied unmodified from https://github.com/ibelick/skills (skills/extract-taste/canvas), used under the MIT License below.
 
 MIT License
 

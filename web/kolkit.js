@@ -240,7 +240,7 @@ export function nicheMultiplier(topics, cfg) {
 }
 
 export function engagementMultiplier(er, benchEr, cfg) {
-  const [lo, hi] = cfg.engagement_multiplier_range || [0.5, 1.8];
+  const [lo, hi] = cfg.engagement_multiplier_range || [0.8, 1.3];
   if (!er) return 1.0;
   return round(clamp(Math.sqrt(er / benchEr), lo, hi), 3);
 }

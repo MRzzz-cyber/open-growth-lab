@@ -102,12 +102,12 @@
       "label": "返佣合作",
       "term": "持续，按效果分成",
       "deliverables": [{"format": "post", "count": 1}],
-      "bundle_discount": 0.3,
+      "bundle_discount": 0.65,
       "rev_share_pct": [20, 30],
       "touch_points": 2,
       "playbook": "playbooks/referral.md",
       "contract_terms": [
-        "少量底薪（约等于单帖价格的 30%）+ 专属邀请码",
+        "底薪约为单帖价格的 65%（接近对方可接受的最低价）+ 专属邀请码",
         "被邀请用户产生的手续费 / 收入分成 20–30%，持续 12 个月",
         "反作弊：同 IP、自邀、关联地址、一次性账号不计入",
         "每月固定日期结算，附明细"

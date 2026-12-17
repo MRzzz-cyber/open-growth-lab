@@ -1,9 +1,12 @@
 {
-  "version": "0.1.0",
-  "disclaimer": "ALL NUMBERS ARE PLACEHOLDERS for bootstrapping. Calibrate with anonymised deal data (see CONTRIBUTING.md#报价数据). Unit: USD per 1,000 followers/subscribers, [low, high].",
+  "version": "0.2.0",
+  "disclaimer": "Mostly placeholders, partly checked against public 2026 market data (see docs/PRICING_METHODOLOGY.md). Unit: USD per 1,000 followers/subscribers, [low, high]. Calibrate with anonymised deal data (CONTRIBUTING.md#报价数据).",
+  "changelog": [
+    "0.2.0 (2026-12-17): X min price 150 -> 40 (Oznaka median $50 at 1k-10k, Transformer $35 under 5k); other platform minimums lowered alike; YouTube repriced from views (~10% of subscribers view, $15-60 per 1k views); engagement multiplier range 0.5-1.8 -> 0.8-1.3 (Transformer uses 0.85-1.20)"
+  ],
   "platforms": {
     "x": {
-      "min_price_usd": 150,
+      "min_price_usd": 40,
       "formats": {
         "post": [8, 20],
         "thread": [15, 35],
@@ -13,7 +16,7 @@
       }
     },
     "telegram": {
-      "min_price_usd": 80,
+      "min_price_usd": 30,
       "formats": {
         "post": [6, 15],
         "pinned_24h": [10, 25],
@@ -21,22 +24,22 @@
       }
     },
     "youtube": {
-      "min_price_usd": 300,
+      "min_price_usd": 100,
       "formats": {
-        "integration": [20, 50],
-        "dedicated_video": [50, 120],
-        "short": [8, 20]
+        "integration": [1.5, 6],
+        "dedicated_video": [3, 15],
+        "short": [0.5, 2]
       }
     },
     "binance_square": {
-      "min_price_usd": 80,
+      "min_price_usd": 30,
       "formats": {
         "post": [4, 12],
         "article": [8, 20]
       }
     },
     "discord": {
-      "min_price_usd": 100,
+      "min_price_usd": 40,
       "formats": {
         "announcement": [5, 15],
         "ama": [10, 25]
@@ -72,7 +75,7 @@
     "es": 0.7,
     "id": 0.55
   },
-  "engagement_multiplier_range": [0.5, 1.8],
+  "engagement_multiplier_range": [0.8, 1.3],
   "benchmark_size_scaling": {
     "note": "Engagement and view rates fall as accounts grow. For the QUALITY SCORE, benchmarks are taken as reference_followers values and scaled by (followers / reference) ^ -elasticity, clamped to [min_factor, max_factor] (engagement_rate and view_rate only). Pricing uses the unscaled benchmarks.",
     "reference_followers": 10000,
