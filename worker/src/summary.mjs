@@ -44,5 +44,16 @@ export function summarize(payload, now = new Date().toISOString()) {
     posts_analyzed: (payload.posts || []).length,
     fetched_at: payload.fetched_at || now,
     model_version: pricing.version,
+    // Derived KOL profile (topic shares, engagement metrics, quality, archetype, matched keywords):
+    // enough for the browser to re-run the full evaluation for 7 days without the posts.
+    kol: derivedProfile(kol, profile),
   };
+}
+
+function derivedProfile(kol, profile) {
+  const out = M.exportableKol(kol);
+  out.display_name = profile.name || out.display_name;
+  out.account = { created_at: profile.created_at || null, post_count: profile.post_count ?? null, following: profile.following ?? null };
+  delete out.onchain; // nothing on-chain comes from a lookup
+  return out;
 }

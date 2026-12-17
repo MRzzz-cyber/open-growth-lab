@@ -215,7 +215,7 @@ export function renderBoardCards(items, n = 9, now = Date.now()) {
       <div class="kc-score"><span class="score-s">${Number(e.score).toFixed(1)}</span>${gradeBadge(e.grade, e.score)}</div>
       <div class="kc-meta">${esc(e.archetype_label)} · ${fmtNum(e.followers)} 粉丝</div>
       <div class="kc-topics">${(e.topics || []).slice(0, 2).map((t) => `<span class="chip static">${esc(t.label)}</span>`).join("")}</div>
-      <div class="kc-foot"><span>单条 ${e.post_quote ? `${usdShort(e.post_quote.low)}–${usdShort(e.post_quote.high).slice(1)}` : "—"}</span><span>${e.instant ? "即时打开" : esc(timeAgo(e.fetched_at, now))}</span></div>
+      <div class="kc-foot"><span>单条 ${e.post_quote ? `${usdShort(e.post_quote.low)}–${usdShort(e.post_quote.high).slice(1)}` : "—"}</span><span>${esc(timeAgo(e.fetched_at, now))}${e.fresh ? " · 不计次" : ""}</span></div>
     </button>`).join("")}</div>`;
 }
 
@@ -236,7 +236,7 @@ export function renderBoardRows(items, now = Date.now()) {
       <td class="num">${fmtNum(e.followers)}</td>
       <td>${esc(e.archetype_label)}<span class="sub">${esc((e.topics || []).map((t) => t.label).join(" / "))}</span></td>
       <td class="num">${e.post_quote ? `${usd(e.post_quote.mid)}<span class="sub">${usdShort(e.post_quote.low)}–${usdShort(e.post_quote.high).slice(1)}</span>` : "—"}</td>
-      <td class="small">${esc(timeAgo(e.fetched_at, now))}<span class="sub">${e.instant ? "即时打开" : "打开需重新读取"}</span></td>
+      <td class="small">${esc(timeAgo(e.fetched_at, now))}<span class="sub">${e.fresh ? "打开不计次" : "打开会重新读取"}</span></td>
       <td class="num"><button class="btn small" data-kol="${esc(e.handle)}">查看</button></td>
     </tr>`).join("");
 }

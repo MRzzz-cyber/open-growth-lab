@@ -134,6 +134,13 @@ check(r.status === 200 && b.quota.remaining === 1, "quota resets on a new day");
   const pub = await r2.json();
   check(pub.ok && pub.items.length === 1 && pub.items[0].handle === "example_defi" && pub.items[0].instant === true, "public board lists summaries, hides opted-out");
   check(!JSON.stringify(pub).includes("post 1 about lending"), "public board has no post text");
+  check(pub.items[0].kol === undefined, "board list omits full profiles");
+  r2 = await worker.fetch(new Request("https://w.example/v1/kol?handle=@Example_DeFi"), env2);
+  const one = (await r2.json()).item;
+  check(one && one.kol?.topics && one.kol.metrics?.x?.engagement_rate > 0 && one.instant === true, "/v1/kol returns derived profile");
+  check(!JSON.stringify(one).includes("about lending") && !JSON.stringify(one).includes("Deep dive"), "derived profile has no post text");
+  r2 = await worker.fetch(new Request("https://w.example/v1/kol?handle=hidden_one"), env2);
+  check((await r2.json()).item === null, "/v1/kol respects opt-outs");
   // raw payload expires after the TTL, summary stays
   for (const [k, v] of st._map) if (k.startsWith("p:")) st._map.set(k, { ...v, exp: 0 });
   r2 = await worker.fetch(new Request("https://w.example/v1/public"), env2);

@@ -164,12 +164,19 @@ check(M.buildKol({ ...fin, posts: "gm\nhello" }, null, ctx).archetype === "resea
 {
   const items = [{ handle: "vitalikbuterin", display_handle: "VitalikButerin", name: "vitalik.eth", avatar: null, followers: 7884166,
     score: 84.6, grade: "A", coverage: 0.85, archetype_label: "泛内容 / Generalist", topics: [{ id: "ai_agents", label: "AI x Crypto", share: 0.67 }],
-    post_quote: { low: 14240, mid: 24900, high: 35590 }, fetched_at: "2026-12-17T12:00:00Z", instant: true }];
+    post_quote: { low: 14240, mid: 24900, high: 35590 }, fetched_at: "2026-12-17T12:00:00Z", instant: true, fresh: true }];
   const cards = R.renderBoardCards(items);
-  check(cards.includes('data-kol="vitalikbuterin"') && cards.includes("即时打开") && !cards.includes("undefined"), "render board cards");
+  check(cards.includes('data-kol="vitalikbuterin"') && cards.includes("不计次") && !cards.includes("undefined"), "render board cards");
   check(R.renderBoardPreview(items).includes("#/board") && R.renderBoardPreview([]) === "", "render board preview");
   const rows = R.renderBoardRows(items, Date.parse("2026-12-17T14:00:00Z"));
   check(rows.includes("2 小时前") && rows.includes("$24,900") && !rows.includes("undefined"), "render board rows");
+  // a board snapshot (derived profile, no posts) evaluates fully in the browser
+  const snapKol = { ...M.exportableKol(fk), id: "example_defi" };
+  delete snapKol.style;
+  const snapEval = M.evaluate(snapKol, "x", {}, ctx);
+  check(snapEval.report.weight.score === M.evaluate(fk, "x", {}, ctx).report.weight.score || Math.abs(snapEval.report.weight.score - M.evaluate(fk, "x", {}, ctx).report.weight.score) < 0.01, "snapshot profile reproduces the score");
+  const edited = M.buildKol({ ...M.kolToInput(snapKol, "x"), brief: { ...M.emptyInput().brief, budget: 500 } }, snapKol, ctx);
+  check(M.evaluate(edited, "x", M.briefFromInput({ ...M.emptyInput().brief, budget: 500 }), ctx).report.verdict, "snapshot works with a brief");
 }
 
 console.log(`${checks - failures}/${checks} checks passed`);

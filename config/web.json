@@ -3,5 +3,6 @@
   "fetch_endpoint": "",
   "posts_per_lookup": 10,
   "free_lookups_per_day": 5,
-  "cache_hours": 12
+  "cache_hours": 12,
+  "board_fresh_days": 7
 }

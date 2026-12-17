@@ -182,7 +182,7 @@ async function loadBoard() {
   try {
     const res = await fetch(`${endpoint}/v1/public`);
     const data = await res.json();
-    state.board = Array.isArray(data.items) ? data.items : [];
+    state.board = (Array.isArray(data.items) ? data.items : []).map((e) => ({ ...e, fresh: Boolean(e.instant) || isFresh(e) }));
   } catch { state.board = []; }
   $("n-board").textContent = String(state.board.length).padStart(2, "0");
   if (!$("tab-board").hidden) renderBoard();
@@ -219,10 +219,25 @@ function openFromHistory(handle) {
 
 function refreshFromHistory(handle) {
   goEvaluate(handle);
-  lookupHandle(handle);
+  lookupHandle(handle, undefined, { force: true });
 }
 
-async function lookupHandle(raw, briefOverride) {
+const freshDays = () => ctx.web.board_fresh_days ?? 7;
+const isFresh = (e) => Boolean(e?.fetched_at) && Date.now() - Date.parse(e.fetched_at) < freshDays() * 864e5;
+
+// open a public-board evaluation (derived profile, no posts) without calling X
+function openSnapshot(item, handle, briefOverride) {
+  state.fetched = null;
+  state.base = { ...item.kol, id: handle, is_example: false };
+  state.dirty = false;
+  $("f-load").value = "";
+  writeInput(M.kolToInput(state.base, "x", briefOverride || readInput().brief));
+  setStatus(`<b>@${R.esc(item.display_handle || handle)}</b> · ${R.fmtNum(item.followers)} 粉丝 · 公共榜单 · 评估于 ${R.esc(R.timeAgo(item.fetched_at))} · 不计次 · <a href="#" data-latest="${R.esc(handle)}">读取最新帖子</a>`, "ok");
+  history.replaceState(null, "", `#/evaluate?h=${handle}`);
+  state.lookedUp = handle;
+}
+
+async function lookupHandle(raw, briefOverride, { force = false } = {}) {
   const handle = M.normalizeHandle(raw);
   if (!handle) { setStatus("请输入有效的 X 账号，例如 @vitalikbuterin", "err"); return; }
   $("q-handle").value = `@${handle}`;
@@ -238,6 +253,13 @@ async function lookupHandle(raw, briefOverride) {
   setStatus(`正在读取 @${R.esc(handle)} 的最近帖子…`);
   $("result").innerHTML = R.renderLoading(handle);
   try {
+    // 1) a recent public-board evaluation: open it for free (posts themselves are only cached 12h)
+    if (!force) {
+      const snap = await fetch(`${endpoint}/v1/kol?handle=${encodeURIComponent(handle)}`).then((r) => r.json()).catch(() => null);
+      const item = snap?.item;
+      if (item?.kol && !item.instant && isFresh(item)) { openSnapshot(item, handle, briefOverride); return; }
+    }
+    // 2) otherwise read X (served from the shared 12h cache when someone looked it up recently)
     const token = savedToken();
     const res = await fetch(`${endpoint}/v1/x?handle=${encodeURIComponent(handle)}`,
       token ? { headers: { "X-User-Token": token } } : undefined);
@@ -503,6 +525,12 @@ async function init() {
     });
   }
   loadBoard();
+  $("q-status").addEventListener("click", (e) => {
+    const a = e.target.closest("[data-latest]");
+    if (!a) return;
+    e.preventDefault();
+    lookupHandle(a.dataset.latest, undefined, { force: true });
+  });
   renderHistoryChrome();
 
   renderLibrary();

@@ -143,6 +143,12 @@ export class Store {
       await this.storage.delete([`p:${b.handle}`, `s:${b.handle}`]);
       return Response.json({ ok: true });
     }
+    if (b.op === "one") {
+      const s = await this.storage.get(`s:${b.handle}`);
+      if (!s) return Response.json(null);
+      const p = await this.storage.get(`p:${b.handle}`);
+      return Response.json({ ...s, instant: Boolean(p && p.exp > now) });
+    }
     if (b.op === "live") {
       const raw = await this.storage.list({ prefix: "p:" });
       return Response.json([...raw].filter(([, v]) => v.exp > now).map(([k, v]) => ({ handle: k.slice(2), payload: v.payload, exp: v.exp })));
@@ -258,8 +264,18 @@ export default {
       if (!env.STORE) return json({ ok: true, items: [] }, 200, cors);
       const hidden = hiddenSet(env);
       const items = (await storeCall(env, { op: "list" })).filter((s) => !hidden.has(s.handle))
-        .sort((a, b) => (b.score ?? 0) - (a.score ?? 0));
+        .sort((a, b) => (b.score ?? 0) - (a.score ?? 0))
+        .map(({ kol, ...rest }) => rest); // the list stays small; full profiles come from /v1/kol
       return new Response(JSON.stringify({ ok: true, items }), {
+        status: 200, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "public, max-age=60", ...cors },
+      });
+    }
+    // one board entry with its derived profile (no post text) — lets the page open a KOL without an X call
+    if (url.pathname === "/v1/kol") {
+      const h = normalizeHandle(url.searchParams.get("handle"));
+      if (!h) return json({ ok: false, error: "invalid handle" }, 400, cors);
+      const item = env.STORE && !hiddenSet(env).has(h) ? await storeCall(env, { op: "one", handle: h }) : null;
+      return new Response(JSON.stringify({ ok: true, item }), {
         status: 200, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "public, max-age=60", ...cors },
       });
     }
