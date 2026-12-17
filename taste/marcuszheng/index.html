@@ -338,6 +338,27 @@ Avoid:    shadows, gradients other than the marker, saturated colour beyond the 
   </div>
 </template>
 
+<template id="logo" data-name="Logo · three rising bars, only the tallest in marker" data-w="560">
+  <style>
+    :host { display: block; background: var(--taste-ground); color: var(--taste-ink); font-family: var(--taste-sans); }
+    .wrap { padding: 28px; display: grid; gap: 22px; }
+    .row { display: flex; align-items: end; gap: 20px; }
+    .lock { display: flex; align-items: center; gap: 10px; }
+    .lock b { display: block; font-size: 15px; font-weight: 600; letter-spacing: -.3px; }
+    .lock small { font-size: 11px; color: #828282; }
+    p { margin: 0; font-size: 12px; line-height: 1.9; color: var(--taste-ink-soft); }
+  </style>
+  <div class="wrap">
+    <div class="row">
+      <svg width="96" height="96" viewBox="0 0 64 64" role="img" aria-label="logo"><rect width="64" height="64" rx="14" fill="#191919"/><rect x="13" y="36" width="10" height="13" rx="2" fill="#fff" fill-opacity=".36"/><rect x="27" y="27" width="10" height="22" rx="2" fill="#fff" fill-opacity=".68"/><rect x="41" y="15" width="10" height="34" rx="2" fill="#ffeb6b"/></svg>
+      <svg width="32" height="32" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#191919"/><rect x="13" y="36" width="10" height="13" rx="2" fill="#fff" fill-opacity=".36"/><rect x="27" y="27" width="10" height="22" rx="2" fill="#fff" fill-opacity=".68"/><rect x="41" y="15" width="10" height="34" rx="2" fill="#ffeb6b"/></svg>
+      <svg width="16" height="16" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#191919"/><rect x="11" y="35" width="12" height="15" rx="2" fill="#fff" fill-opacity=".4"/><rect x="26" y="25" width="12" height="25" rx="2" fill="#fff" fill-opacity=".72"/><rect x="41" y="13" width="12" height="37" rx="2" fill="#ffeb6b"/></svg>
+    </div>
+    <div class="lock"><svg width="28" height="28" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#191919"/><rect x="13" y="36" width="10" height="13" rx="2" fill="#fff" fill-opacity=".36"/><rect x="27" y="27" width="10" height="22" rx="2" fill="#fff" fill-opacity=".68"/><rect x="41" y="15" width="10" height="34" rx="2" fill="#ffeb6b"/></svg><span><b>Open Growth Lab</b><small>KOL Weight &amp; Pricing</small></span></div>
+    <p>Tile #191919, radius 14 of 64 (matches card radius ratio). Bars 10 wide, gap 4, bottoms aligned; white at 36% / 68%, tallest in marker. Below 24px use favicon.svg (bars 12 wide).</p>
+  </div>
+</template>
+
 <template id="application" data-name="Application · KOL weight card in this taste" data-w="620">
   <style>
     :host { display: block; background: var(--taste-ground); color: var(--taste-ink); font-family: var(--taste-sans); }

@@ -1,3 +1,5 @@
+<img src="web/brand/logo.svg" width="64" height="64" alt="Open Growth Lab logo">
+
 # Open Growth Lab
 
 [![site](https://img.shields.io/badge/site-open--growth--lab.trade-191919)](https://open-growth-lab.trade)
@@ -185,6 +187,7 @@ CI 会运行 Python 单元测试、JS/Python 一致性测试（180+ 项）和两
 
 **设计与工具**
 - [extract-taste](https://github.com/ibelick/skills/tree/main/skills/extract-taste)（ibelick/skills，MIT）：视觉规则的提取方法和画布运行时，许可见 [taste/marcuszheng/THIRD_PARTY_LICENSE.txt](taste/marcuszheng/THIRD_PARTY_LICENSE.txt)
+- Logo：深色圆角方块里三根递增的柱子，只有最高一根用荧光黄 `#ffeb6b`，意思是“增长，并标出重点”。文件在 [web/brand/](web/brand)：`logo.svg`、`logo-mono.svg`（单色）、`favicon.svg`（16px 加粗版）、`icon-512.png`、`apple-touch-icon.png`、`og.png`（社交分享图 1200×630）
 - 字体 [Inter](https://rsms.me/inter/)（SIL OFL 1.1，自托管拉丁字符子集，见 [web/fonts/OFL.txt](web/fonts/OFL.txt)）
 - 托管：GitHub Pages + Cloudflare Workers
 
