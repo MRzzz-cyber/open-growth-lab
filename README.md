@@ -1,181 +1,197 @@
-# Open Growth Lab 🧪
+# Open Growth Lab
 
-> 开源的 Web3 社区增长工具箱：**KOL 识别 / 匹配 / 报价** + **增长活动手册** + **实验与评测**。
-> An open-source toolkit for Web3 community growth: KOL profiling, matching & pricing, growth playbooks, experiments and reviews.
+[![site](https://img.shields.io/badge/site-open--growth--lab.trade-191919)](https://open-growth-lab.trade)
+[![ci](https://github.com/MRzzz-cyber/open-growth-lab/actions/workflows/ci.yml/badge.svg)](https://github.com/MRzzz-cyber/open-growth-lab/actions/workflows/ci.yml)
+[![license](https://img.shields.io/badge/license-MIT-lightgrey)](LICENSE)
+
+> 开源的 Web3 社区增长工具箱：**KOL 识别 / 评分 / 报价** + **增长活动手册** + **实验与评测**。
+> An open-source toolkit for Web3 growth: score and price crypto KOLs from their real posts, plus growth playbooks, experiments and reviews.
 
 做社区 GTM 的人每天都在重复回答同一批问题：
 
 - 这个 KOL 的受众真的是我们要的人吗？是不是买的粉？
-- 一条 thread 该报多少钱？对方开价贵了还是便宜了？
-- 交易赛、任务平台、积分空投，哪种活动适合我们这个阶段？别人做下来效果怎么样？
+- 一条推文该报多少钱？对方开价是贵了还是便宜了？
+- 交易赛、任务平台、积分空投，哪种活动适合我们这个阶段？
 
 这些知识大多散落在私聊、表格和个人经验里。这个仓库想把它们**结构化、开源、可验证**。
 
-## 🌐 在线使用：KOL 权重识别
+## 在线使用
 
-**https://open-growth-lab.trade**（备用：[mrzzz-cyber.github.io/open-growth-lab](https://mrzzz-cyber.github.io/open-growth-lab/)）
+### **[open-growth-lab.trade](https://open-growth-lab.trade)**
 
-不需要安装。**输入一个 X 账号按回车**，页面会读取最近 10 条原创帖子（不含回复和转推），自动识别话题、类型、语言和互动质量，几秒内给出结果。也可以展开“手动填写”自己录入数据。所有评分计算都在浏览器本地完成。
+**输入一个 X 账号，按回车**，几秒内得到：
 
-### 自动识别是怎么读取 X 数据的
+- **KOL 权重**：0–100 分，S/A/B/C/D 评级，并拆成五个维度
+- **合作结论**：合作、可以谈（附还价目标）、只给返佣，或跳过
+- **报价**：单条帖子、thread、Space 等各种形式，以及上线打包、长期大使等合作方式的价格区间
+- **依据**：最近 10 条原创帖子的曝光、互动率和话题，每条都能点开原文核对
 
-X 的官方 API 需要密钥，也不允许浏览器直接调用，所以仓库里有一个很小的 Cloudflare Worker（[worker/](worker/src/index.mjs)）做中转：
+试一下：[测评 @VitalikButerin](https://open-growth-lab.trade/#/evaluate?h=vitalikbuterin)
 
-- 密钥只存放在 Worker 的 secret `X_BEARER_TOKEN` 里，网页拿不到
-- X API 按量计费（X 已在 2026-02 取消免费档），查一次约 $0.06（1 个账号 + 10 条帖子）
+| 页面 | 内容 |
+|---|---|
+| 权重评估 | 输入账号自动识别；也可以手动填写数据，或者粘贴推文 |
+| KOL 库 | 按关键词、平台、语言、类型、评级搜索，按权重排序 |
+| 报价参考 | 各平台、各粉丝量级的价格区间，以及合作方式 × KOL 类型矩阵 |
+| 方法说明 | 权重公式、评级和额度规则 |
 
-| 额度 | 次数 | 谁付费 |
+### 额度
+
+X 官方 API 按量计费（已于 2026-02 取消免费档），查一次约 $0.06（1 个账号 + 10 条帖子）。
+
+| 方式 | 次数 | 费用 |
 |---|---|---|
-| 免费 | 每个访客每天 5 次新查询，全站每天 50 次（Durable Object 计数，IP 只存加盐哈希） | 站点的 X 额度 |
-| 缓存 | 12 小时内查过的账号不限次数，不计次 | — |
-| 自带密钥 | 不限次数。密钥只存在访客浏览器里，随请求经中转转发给 X，不记录不存储 | 访客自己的 X 账户 |
-| 手动填写 / KOL 库 | 不限次数，不调用 X | — |
+| 免费 | 每人每天 5 次新查询，全站每天有总上限 | 本站承担 |
+| 缓存 | 12 小时内查过的账号，不限次数 | 不计次 |
+| 自带密钥 | 不限次数。密钥只存在你的浏览器里，随请求转发给 X，不记录不存储 | 你自己的 X API 账户 |
+| 手动填写 / KOL 库 | 不限次数 | 不调用 X |
 
-- 每个 IP 每分钟最多 20 次，只允许本站域名调用；**最可靠的上限是在 X 开发者后台设置每月消费上限**
-- 自己部署：`npx wrangler deploy --config worker/wrangler.jsonc`，再 `npx wrangler secret put X_BEARER_TOKEN --config worker/wrangler.jsonc`，最后把 Worker 地址填到仓库的 Actions 变量 `OGL_FETCH_ENDPOINT`（本站为 `https://api.open-growth-lab.trade`）。自定义域名由 [site-worker/](site-worker/src/index.mjs) 转发 GitHub Pages 的内容
-- 本地测试不花钱：`node worker/mock-server.mjs` 会启动一个模拟的 X 接口
+评分全部在浏览器本地计算。识别时只读取公开的资料和帖子，不读取回复、私信或受保护的账号。
 
-- **权重评估**：填粉丝数和互动数据，或直接粘贴最近的推文。页面会给出 **KOL 权重（0–100，S/A/B/C/D）** 和五个维度的拆解，同时给出合作结论、报价、ROI 和合同条款。结果可以生成分享链接，也可以下载成 KOL JSON 直接提 PR。
-- **KOL 库**：按关键词、平台、语言、类型、评级搜索和筛选，按权重排序。
-- **报价参考**：各平台、各粉丝量级的价格区间，以及合作方式 × KOL 类型矩阵。
+## KOL 权重
 
-| 维度 | 权重 | 怎么算 |
+| 维度 | 占比 | 怎么算 |
 |---|---|---|
-| 影响力 | 25% | 有效触达 = 粉丝 × 曝光率（实测优先），按对数刻度映射 |
-| 互动质量 | 30% | 互动率、曝光/粉丝比、回复/点赞比、互动集中度、软广比例 |
-| 垂直度 | 15% | 前两大话题占比 × 赛道价值 |
+| 影响力 | 25% | 有效触达 = 粉丝 × 曝光率（实测优先），按对数换算 |
+| 互动质量 | 30% | 互动率、曝光/粉丝比、回复/点赞比、互动集中度、软广比例；**基准随账号大小调整**，大号不会因为比例天然偏低被误判为“买粉” |
+| 垂直度 | 15% | 前两大话题的占比 × 赛道价值 |
 | 可信度 | 15% | 疑似机器人粉丝、软广过多、未披露的链上收款 |
-| 匹配度 | 15% | 与活动需求的话题相似度 + 语言匹配（填了 brief 才计算） |
+| 匹配度 | 15% | 与活动需求的话题相似度 + 语言匹配（填写了活动需求才计算） |
 
-缺数据的维度会被剔除，剩余权重按比例重新分配，并显示“数据完整度”。权重配置在 `config/weight.json`，网页和命令行共用同一份。
+缺数据的维度会被剔除，剩余维度按比例重新分配权重，并显示“数据完整度”。配置在 [`config/weight.json`](config/weight.json)。
 
-### 设计
+**KOL 类型**（9 种）：交易员、Meme 喊单、研究型、开发者、教程·撸毛、NFT·创作者、资讯号、大众号、泛内容，外加“工具开发者”加成。先根据帖子内容判断，判断不出时参考简介。
 
-网页的视觉语言按 [extract-taste](https://github.com/ibelick/skills/tree/main/skills/extract-taste) 的方法，从 [marcuszheng.org](https://marcuszheng.org/) 实测提取。配色、字体、字号阶梯、标志性元素和组件都整理成了一张可交互的品味画布 [taste/marcuszheng/](taste/marcuszheng/index.html)，本地用浏览器打开即可查看。改界面之前，先读画布顶部的规则和 `:root` 变量。
+**话题**（17 个，中英文关键词）：DeFi、L1/L2、ZK、量子 / 后量子、AI、Meme、交易、空投、NFT、RWA、DePIN、SocialFi、安全、开发工具、钱包、宏观监管、研究。
 
-- 白底、灰色正文、等宽字体的元信息；1px 细线、14px 圆角，不用阴影
-- 唯一的强调色是荧光笔划痕 `#ffeb6b`，只用于选中状态和关键数字
-- 字体 Inter（OFL 协议，自托管拉丁字符子集，见 `web/fonts/OFL.txt`），中文使用系统字体
+## 报价怎么算
 
-## 四个模块
+```
+单项报价 = 计费粉丝 / 1000 × 平台·形式基准价 × 赛道系数 × 互动系数 × 语言系数 × (1 − 疑似机器人比例)
+           计费粉丝：2.5 万以下按实际粉丝；超过部分按 2.5 万 × (粉丝 / 2.5 万)^0.75 计
+合作报价 = Σ(单项报价 × 数量) × 打包系数
+```
+
+- **对照公开市场数据校准**：小号报价对齐 [Oznaka 2026 调研](https://oznaka.ai/research/influencer-pricing)（1,051 位加密创作者），大号对齐 [Transformer](https://transformer.gg/blog/sponsored-post-rates-by-follower-count) 的 X 报价曲线。
+
+  | 粉丝 | 单条帖子（中性账号） | 市场参考 |
+  |---|---|---|
+  | 3 千 | $40–60 | $35–50 |
+  | 10 万 | $566–1,414 | $805 |
+  | 100 万 | $3.2k–8.0k | $6,700 |
+  | 500 万 | $10.6k–26.6k | $16,750 |
+
+- **赛道系数**：比如“量子 / 后量子”和 ZK 是 1.35，Meme 是 0.8。同等体量下，前者的报价约是后者的 1.7 倍。
+- **打包折扣**：上线打包 ×0.85，和 Oznaka 的数据一致（4 条打包中位便宜 17%）。
+
+每个参数的取值、依据和校准状态见 **[docs/PRICING_METHODOLOGY.md](docs/PRICING_METHODOLOGY.md)**。哪些参数有数据支撑、哪些还是占位值，都标得很清楚。
+
+### 结论规则
+
+| 结论 | 条件 |
+|---|---|
+| ✅ 合作 | 符合需求，中位价在预算内，ROI 估算 ≥ 0 |
+| 🟡 可以谈，需压价 | 超预算或 ROI < 0。给出还价目标（预算、盈亏平衡价、报价下限中的最小值）和更便宜的替代合作方式 |
+| 🟠 只给返佣 | 质量分偏低、没有互动数据，或被公开调查指称收钱未披露 |
+| ⛔ 跳过 | 类型被排除、低于门槛、话题不匹配、质量分 < 35，或有已证实的未披露收款 |
+
+ROI 估算：曝光 → 点击 → 激活 → × 用户终身价值（LTV）。**转化参数都是假设**，在“活动需求”里填上自己产品的 LTV 和激活率，结果才有意义。
+
+## 仓库结构
 
 | 模块 | 目录 | 内容 |
 |---|---|---|
-| **kolkit**（工具） | `kolkit/` `config/` | 帖子 → 话题 / 类型 / 质量分；KOL + brief → **结论、首选合作方式、报价、ROI、合同条款** |
-| **KOL 数据库** | `data/kols/` | 社区维护的 KOL 档案（只收公开信息 + 匿名成交价） |
-| **Playbooks** | `playbooks/` | KOL 投放、AMA/Space、交易赛、邀请、任务平台、积分空投、UGC、大使计划、反女巫 |
-| **实验 & 评测** | `experiments/` `reviews/` | 有假设、有数据的增长实验；单次 KOL 合作 / 活动的复盘 |
+| **kolkit** | [`kolkit/`](kolkit) [`config/`](config) | Python 命令行工具：画像、质量分、权重、报价、匹配、结论报告 |
+| **网页** | [`web/`](web) | 纯静态页面；`kolkit.js` 是 Python 逻辑的 JS 移植版，CI 逐项比对两边结果 |
+| **数据接口** | [`worker/`](worker/src/index.mjs) | Cloudflare Worker：读取 X 数据，负责缓存、免费额度和防刷 |
+| **域名转发** | [`site-worker/`](site-worker/src/index.mjs) | 在自定义域名上转发 GitHub Pages 的内容 |
+| **KOL 库** | [`data/kols/`](data/kols) | 社区维护的 KOL 档案（只收公开信息和匿名成交价；目前是虚构示例） |
+| **增长手册** | [`playbooks/`](playbooks) | KOL 投放、AMA/Space、交易赛、邀请裂变、任务平台、积分空投、UGC、大使计划、反女巫 |
+| **实验与评测** | [`experiments/`](experiments) [`reviews/`](reviews) | 有假设、有数据的增长实验；单次 KOL 合作和活动的复盘模板 |
+| **调研** | [`research/`](research) | 外部评分方法与 Dune 看板、链上收款追踪方法 |
+| **参考表** | [`docs/`](docs) | [报价参考表](docs/RATE_CARD.md)、[报价依据](docs/PRICING_METHODOLOGY.md)、[KOL 索引表](docs/kol_index.csv)（GitHub 上可直接搜索） |
+| **设计** | [`taste/`](taste/marcuszheng/index.html) | 网页的视觉规则和组件画布 |
 
-## 快速开始
+## 命令行
 
-只需要 Python ≥ 3.10，不依赖任何第三方库。
+只需要 Python ≥ 3.10，不依赖第三方库。
 
 ```bash
-# 1. 一页决策报告：该不该合作？用哪种合作方式？报多少？ROI 怎样？合同怎么写？
+# 一页决策报告：该不该合作？用哪种合作方式？报多少？ROI？合同条款？
 python -m kolkit analyze --kol data/kols/_example-defi-researcher.json \
                          --brief examples/briefs/l2-mainnet-launch.json --out report.md
 
-# 2. 拿 campaign brief 批量匹配 KOL，每个都带结论
+# 按活动需求批量匹配 KOL，每个都带结论
 python -m kolkit match --brief examples/briefs/l2-mainnet-launch.json
 ```
 
 ```
  #  score  topic   qual    verdict          top pick (USD)  id / archetype
- 1   79.2  0.721   82.0  negotiate  launch 3890-7890 x      example-defi-researcher / researcher
-      ! 模型中位价 $5880 超出单 KOL 预算 $2500
-      ! 替代方案：改为单次投放（`oneshot`），中位价 $3120
- 2   77.2   0.56   88.0  negotiate  launch 1070-2600 x      example-zk-builder / builder
- 3   63.8  0.373   68.0         go  launch 990-2360 x       example-zh-airdrop-educator / educator
+ 1   80.9  0.721   82.0  negotiate  launch 3240-6280 x      example-defi-researcher / researcher
+      ! 模型中位价 $4760 超出单 KOL 预算 $2500
+      ! 替代方案：改为单次投放（oneshot），中位价 $2840
+ 2   77.2   0.56   88.0  negotiate  launch 870-2070 x       example-zk-builder / builder
+ 3   63.8  0.373   68.0         go  launch 860-2070 x       example-zh-airdrop-educator / educator
 ```
-
-报告示例：[examples/reports/](examples/reports/)。Meme 喊单号因为被 brief 排除、质量分低、有未披露收款，结论为“跳过”。
 
 ```bash
-# 3. 从帖子识别 KOL 的话题、类型和互动质量（--write 写回档案）
-python -m kolkit profile --posts examples/posts/example-defi-researcher.jsonl --followers 85000
-
-# 4. 单项或整套合作的报价
-python -m kolkit price --kol data/kols/_example-defi-researcher.json --format thread
-python -m kolkit price --kol data/kols/_example-defi-researcher.json --collab ambassador
-
-# 5. 关键词搜索（中英文、话题、handle、cashtag 都能搜），支持预算 / 语言 / 质量过滤
-python -m kolkit search "空投 中文" --max-price 1000
-python -m kolkit search "defi" --lang en --min-quality 60 --exclude-undisclosed
-
-# 6. 重新生成参考表
-python -m kolkit export
-
-# 7. 本地预览网页
-python -m kolkit build-web --out _site && python -m http.server -d _site 8000
+python -m kolkit profile --posts examples/posts/example-defi-researcher.jsonl --followers 85000  # 帖子 → 画像
+python -m kolkit price --kol data/kols/_example-defi-researcher.json --collab ambassador          # 合作报价
+python -m kolkit search "空投 中文" --max-price 1000                                             # 关键词搜索
+python -m kolkit export                                                                         # 重新生成参考表
+python -m kolkit build-web --out _site && python -m http.server -d _site 8000                   # 本地预览网页
 ```
 
-## 结论怎么来
+命令行**不内置爬虫**，输入的是 `posts.jsonl`，每行一条：`{"text": "...", "likes": 0, "replies": 0, "reposts": 0, "quotes": 0, "views": 0}`。报告示例见 [examples/reports/](examples/reports)。
 
-| 结论 | 条件 |
-|---|---|
-| ✅ **合作** `go` | 符合 brief，模型中位价在预算内，ROI 估算 ≥ 0 |
-| 🟡 **可以谈，需压价** `negotiate` | 符合 brief，但超预算或 ROI < 0。给出还价目标（取 预算 / 盈亏平衡价 / 报价下限 中的最小值）和更便宜的替代合作方式 |
-| 🟠 **只给返佣** `affiliate_only` | 质量分偏低、没有互动数据，或被公开调查指称收钱未披露：不付现金，只按效果分成 |
-| ⛔ **跳过** `skip` | 类型被排除、低于门槛、话题不匹配、质量分 < 35，或有已证实的未披露收款 |
+## 自己部署
 
-## 合作方式 × KOL 类型
+1. **网页**：fork 后启用 GitHub Pages（Source 选 GitHub Actions），推送到 `main` 即自动构建和部署。
+2. **X 数据接口**（可选）：
+   ```bash
+   npx wrangler deploy --config worker/wrangler.jsonc        # 先修改 routes 和 ALLOWED_ORIGINS
+   npx wrangler secret put X_BEARER_TOKEN --config worker/wrangler.jsonc
+   ```
+   然后把接口地址填到仓库的 Actions 变量 `OGL_FETCH_ENDPOINT`。**务必在 X 开发者后台设置每月消费上限。**
+3. **自定义域名**（可选）：`npx wrangler deploy --config site-worker/wrangler.jsonc`。
+4. **本地测试不花钱**：`node worker/mock-server.mjs` 会启动一个模拟的 X 接口。
 
-五种合作方式：单次投放 / 上线打包 / 活动参与 / 长期大使 / 返佣。九种 KOL 类型：交易员 / Meme 喊单 / 研究型 / 开发者 / 教程·撸毛 / NFT·创作者 / 资讯号 / 大众号（15 万粉以上且无明显垂类）/ 泛内容，外加“工具开发者”加成。
+CI 会运行 Python 单元测试、JS/Python 一致性测试（180+ 项）和两个 Worker 的测试，并检查参考表是否与配置同步。
 
-每种组合都标明推荐、视情况或不推荐，并链接到对应的 playbook。**报价不是固定档位**，而是按“单项交付价 × 数量 × 打包系数”自下而上计算，所以 2 万粉和 14 万粉的同类 KOL 报价不同。完整矩阵见 [docs/RATE_CARD.md](docs/RATE_CARD.md)，配置在 `config/collab_types.json`。
+## 数据与伦理
 
-ROI 估算：曝光（优先用实测的曝光/粉丝比）→ 点击 → 激活 → × LTV。参数在 `config/funnel.json`，产品 LTV 和激活率填在 brief 里。**所有转化参数都是假设**，复盘数据写进 `reviews/kol/` 后再逐步校准。
+- 只使用公开信息；报价数据匿名化；KOL 本人可以要求更正或下架；评测对事不对人。详见 [ETHICS.md](ETHICS.md)。
+- 链上收款记录必须附公开来源，并如实标注“指称”或“已证实”，见 [research/onchain-kol-payments.md](research/onchain-kol-payments.md)。
+- 质量分和风险提示只是尽调参考，不能作为公开指控的依据。
 
-## 参考表
+## 参考与致谢
 
-| 表 | 说明 |
-|---|---|
-| [docs/RATE_CARD.md](docs/RATE_CARD.md) | **报价参考表**：平台 × 形式 × 粉丝量级的价格区间、合作方式 × KOL 类型矩阵、各项系数 |
-| [docs/PRICING_METHODOLOGY.md](docs/PRICING_METHODOLOGY.md) | **报价依据**：每个参数怎么算、有没有依据、和公开市场数据（Oznaka、Transformer）的对比、校准路线 |
-| [docs/kol_index.csv](docs/kol_index.csv) | **KOL 索引表**：一行对应一个 KOL 的一个平台账号，包括类型、话题、关键词、质量分、单帖报价、默认合作方式报价、未披露收款计数。GitHub 上可以直接搜索，也能用 Excel 打开 |
+**框架**
+- [kol-pricing](https://github.com/Antoniaiaiaiaia/kol-pricing)，作者 [@antoniayly](https://x.com/antoniayly)：本项目的 KOL 漏斗模型、合作方式矩阵、结论层、ROI 估算和合同条款都参考了它的思路，代码重新实现。
 
-两张表都由 `kolkit export` 从 `data/` 和 `config/` 生成，CI 会检查是否已同步。
+**报价数据**
+- [Oznaka：Crypto Influencer & KOL Pricing 2026](https://oznaka.ai/research/influencer-pricing)：1,051 位加密创作者的单条帖子要价、打包折扣和议价空间
+- [Transformer：Influencer rates by follower count](https://transformer.gg/blog/sponsored-post-rates-by-follower-count)：X 报价曲线、每千次曝光价格、触达率
+- [X API 计费](https://apiforagents.dev/guides/x-twitter-api-pricing)（按量付费，2026-11 核对）
 
-网页（`web/`）是 Python 计算逻辑的 JS 移植版。CI 会运行 `web/parity.test.mjs`，逐项比较两边的权重、报价、结论和话题识别结果，保证完全一致。
+**评分方法**（详见 [research/kol-scoring-references.md](research/kol-scoring-references.md)）
+- [Mihenk](https://mihenkai.com/methodology.html)：中位曝光作为真实触达、喊单结果追踪、沉寂账号打折
+- [Cookie3](https://docs.cookie3.com/cookie3-analytics/features/kol-intelligence/getting-started/performance-table/kol-metrics-explained)：Smart Followers / Smart Engagement
+- [Ethos](https://help.ethos.network/help/how-are-credibility-scores-determined)：账号年龄与社区信誉
+- [Kaito](https://kaito.ai/mindshare-arena/project-leaderboards)：话题注意力 / mindshare
+- Dune 看板：[Fourmeme KOL PnL](https://dune.com/discover/content/relevant?q=tags%3Apnl&resource-type=dashboards)、[Solana KOL Wallets](https://dune.com/queries/4838225)、[Kaito Yaps Explorer](https://dune.com/0xaysweb3/kaito-yaps-explorer1)、[Boost.xyz Creator Dashboard](https://dune.com/sealaunch/boost-creator-custom-dashboard)
+- 链上收款追踪的思路来自链上分析团队对“一批 KOL 反复收到同一来源付款”的公开调查
 
-## 链上收款追踪
+**设计与工具**
+- [extract-taste](https://github.com/ibelick/skills/tree/main/skills/extract-taste)（ibelick/skills，MIT）：视觉规则的提取方法和画布运行时，许可见 [taste/marcuszheng/THIRD_PARTY_LICENSE.txt](taste/marcuszheng/THIRD_PARTY_LICENSE.txt)
+- 字体 [Inter](https://rsms.me/inter/)（SIL OFL 1.1，自托管拉丁字符子集，见 [web/fonts/OFL.txt](web/fonts/OFL.txt)）
+- 托管：GitHub Pages + Cloudflare Workers
 
-粉丝和互动都能造假，链上转账很难造假。KOL 档案支持 `onchain.paid_promotion_records` 字段，用来收录有公开来源的“收钱不披露”记录（例如链上分析团队发现的“一批 KOL 反复收到同一来源付款”）。这些记录会让 KOL 在匹配排序中降权，也可以直接排除。方法和红线见 [research/onchain-kol-payments.md](research/onchain-kol-payments.md)。
+## 贡献与规划
 
-## kolkit 的工作原理
-
-```
-posts.jsonl ──► taxonomy（中英关键词）──► 话题分布（按互动加权）
-            ├─► 内容风格：软广比例、合约地址、$cashtag、thread、外链 ──► 人设标签
-            └─► 互动指标：互动率、曝光/粉丝比、回复/点赞比、互动集中度、合作帖衰减
-                                                   └──► 质量分 0–100 + red flags
-
-报价 = 粉丝/1000 × 平台·形式基准价 × 赛道系数 × 互动系数 × 语言系数 × (1 − 疑似机器人比例)
-       └─ 有社区上报的成交价时，按数据点数量加权混合
-
-匹配 = 话题余弦相似度 × 0.45 + 质量 × 0.20 + 语言 × 0.12 + 地区 × 0.08 + 预算契合 × 0.15
-       （权重可以在 brief 里覆盖）
-```
-
-> ⚠️ `config/pricing.json` 里的数字目前都是**占位参数**，用来把流程跑通。真正的价值来自社区提交的匿名成交数据，见 [EXP-0002](experiments/EXP-0002-pricing-model-calibration.md)。
-
-## 数据从哪来
-
-kolkit **不内置爬虫**。输入的是 `posts.jsonl`：你可以通过官方 API、平台自带的数据导出或第三方分析工具的导出拿到，然后转成下面的格式：
-
-```json
-{"text": "...", "likes": 0, "replies": 0, "reposts": 0, "quotes": 0, "views": 0, "is_thread": false}
-```
-
-## 贡献
-
-- 加 KOL / 补报价 / 改关键词 / 写 playbook / 提实验 / 写评测 → [CONTRIBUTING.md](CONTRIBUTING.md)
-- 底线规则 → [ETHICS.md](ETHICS.md)（只用公开信息、报价匿名、KOL 可以自主更正或下架、评测对事不对人）
+- 加 KOL、补成交价、改关键词、写 playbook、提实验、写评测 → [CONTRIBUTING.md](CONTRIBUTING.md)
 - 规划 → [ROADMAP.md](ROADMAP.md)
-
-## 相关项目
-
-- [kol-pricing](https://github.com/Antoniaiaiaiaia/kol-pricing)：输入 X 账号，生成分级报价和私信。本仓库的“合作方式矩阵”“结论层”“ROI 漏斗”“合同条款”参考了它的思路，代码重新实现；在此基础上加入了按粉丝量连续计价、中英文分类、开放数据和链上披露检查。
+- 最有价值的贡献是**匿名的真实成交价**：每一条都能让报价更准，见 [EXP-0002](experiments/EXP-0002-pricing-model-calibration.md)
 
 ## License
 
