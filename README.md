@@ -13,7 +13,7 @@
 
 ## 🌐 在线使用：KOL 权重识别
 
-**https://mrzzz-cyber.github.io/open-growth-lab/**
+**https://open-growth-lab.trade**（备用：[mrzzz-cyber.github.io/open-growth-lab](https://mrzzz-cyber.github.io/open-growth-lab/)）
 
 不需要安装。**输入一个 X 账号按回车**，页面会读取最近 10 条原创帖子（不含回复和转推），自动识别话题、类型、语言和互动质量，几秒内给出结果。也可以展开“手动填写”自己录入数据。所有评分计算都在浏览器本地完成。
 
@@ -32,7 +32,7 @@ X 的官方 API 需要密钥，也不允许浏览器直接调用，所以仓库�
 | 手动填写 / KOL 库 | 不限次数，不调用 X | — |
 
 - 每个 IP 每分钟最多 20 次，只允许本站域名调用；**最可靠的上限是在 X 开发者后台设置每月消费上限**
-- 自己部署：`npx wrangler deploy --config worker/wrangler.jsonc`，再 `npx wrangler secret put X_BEARER_TOKEN --config worker/wrangler.jsonc`，最后把 Worker 地址填到仓库的 Actions 变量 `OGL_FETCH_ENDPOINT`
+- 自己部署：`npx wrangler deploy --config worker/wrangler.jsonc`，再 `npx wrangler secret put X_BEARER_TOKEN --config worker/wrangler.jsonc`，最后把 Worker 地址填到仓库的 Actions 变量 `OGL_FETCH_ENDPOINT`（本站为 `https://api.open-growth-lab.trade`）。自定义域名由 [site-worker/](site-worker/src/index.mjs) 转发 GitHub Pages 的内容
 - 本地测试不花钱：`node worker/mock-server.mjs` 会启动一个模拟的 X 接口
 
 - **权重评估**：填粉丝数和互动数据，或直接粘贴最近的推文。页面会给出 **KOL 权重（0–100，S/A/B/C/D）** 和五个维度的拆解，同时给出合作结论、报价、ROI 和合同条款。结果可以生成分享链接，也可以下载成 KOL JSON 直接提 PR。

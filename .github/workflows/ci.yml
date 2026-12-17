@@ -18,7 +18,9 @@ jobs:
           python -m kolkit build-web --out _site
           node web/parity.test.mjs _site
       - name: lookup worker tests
-        run: node worker/test.mjs
+        run: |
+          node worker/test.mjs
+          node site-worker/test.mjs
       - name: generated tables are up to date
         run: |
           python -m kolkit export

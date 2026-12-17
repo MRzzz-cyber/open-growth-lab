@@ -1,0 +1,13 @@
+{
+  // Serves the GitHub Pages build on the custom domain (see src/index.mjs).
+  // Deploy: CLOUDFLARE_ACCOUNT_ID=<account> npx wrangler deploy --config site-worker/wrangler.jsonc
+  "name": "ogl-site",
+  "main": "src/index.mjs",
+  "compatibility_date": "2026-12-09",
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [
+    { "pattern": "open-growth-lab.trade", "custom_domain": true },
+    { "pattern": "www.open-growth-lab.trade", "custom_domain": true }
+  ]
+}

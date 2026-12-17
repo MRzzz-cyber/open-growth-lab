@@ -7,9 +7,9 @@
   // Served on a custom domain; change or remove "routes" when you deploy your own copy.
   "workers_dev": false,
   "preview_urls": false,
-  "routes": [{ "pattern": "kol-api.marcuszheng.org", "custom_domain": true }],
+  "routes": [{ "pattern": "api.open-growth-lab.trade", "custom_domain": true }, { "pattern": "kol-api.marcuszheng.org", "custom_domain": true }],
   "vars": {
-    "ALLOWED_ORIGINS": "https://mrzzz-cyber.github.io,http://127.0.0.1:8000,http://localhost:8000",
+    "ALLOWED_ORIGINS": "https://open-growth-lab.trade,https://mrzzz-cyber.github.io,http://127.0.0.1:8000,http://localhost:8000",
     "CACHE_TTL_SECONDS": "43200",
     "FREE_LOOKUPS_PER_IP_PER_DAY": "5",
     "DAILY_LOOKUP_LIMIT": "50"
